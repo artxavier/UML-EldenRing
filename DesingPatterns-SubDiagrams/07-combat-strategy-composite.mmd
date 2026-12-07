@@ -1,0 +1,85 @@
+classDiagram
+    direction TB
+
+    class CombatStrategy {
+        <<interface>>
+        +selectAction(actor: Combatant, target: Combatant) CombatCommand
+    }
+
+    class CompositeStrategy {
+        +selectAction(actor: Combatant, target: Combatant) CombatCommand
+    }
+
+    class WeightedOption {
+        +weight: number
+        +applies(actor: Combatant, target: Combatant) boolean
+    }
+
+    class RandomGenerator {
+        <<interface>>
+        +next() number
+    }
+
+    class SeededRandomGenerator {
+        +seed: number
+        +next() number
+    }
+
+    class MeleeStrategy {
+        <<abstract>>
+        #getArmedWeapon(actor: Combatant) Weapon
+    }
+
+    class LightAttackStrategy {
+        +selectAction(actor: Combatant, target: Combatant) CombatCommand
+    }
+
+    class HeavyAttackStrategy {
+        +selectAction(actor: Combatant, target: Combatant) CombatCommand
+    }
+
+    class WeaponArtStrategy {
+        +selectAction(actor: Combatant, target: Combatant) CombatCommand
+    }
+
+    class RangedStrategy {
+        +selectAction(actor: Combatant, target: Combatant) CombatCommand
+    }
+
+    class MagicStrategy {
+        <<abstract>>
+        #getCatalyst(actor: Combatant) Catalyst
+    }
+
+    class SorceryStrategy {
+        +selectAction(actor: Combatant, target: Combatant) CombatCommand
+    }
+
+    class IncantationStrategy {
+        +selectAction(actor: Combatant, target: Combatant) CombatCommand
+    }
+
+    class BreathStrategy {
+        +selectAction(actor: Combatant, target: Combatant) CombatCommand
+    }
+
+    class SummonStrategy {
+        +spiritBellRequired: boolean
+        +selectAction(actor: Combatant, target: Combatant) CombatCommand
+    }
+
+    CombatStrategy <|.. CompositeStrategy
+    CompositeStrategy "1" *-- "1..*" WeightedOption : options
+    CompositeStrategy "1" --> "1" RandomGenerator : rng
+    WeightedOption "1" --> "1" CombatStrategy : strategy
+    RandomGenerator <|.. SeededRandomGenerator
+    CombatStrategy <|.. MeleeStrategy
+    MeleeStrategy <|-- LightAttackStrategy
+    MeleeStrategy <|-- HeavyAttackStrategy
+    MeleeStrategy <|-- WeaponArtStrategy
+    CombatStrategy <|.. RangedStrategy
+    CombatStrategy <|.. MagicStrategy
+    MagicStrategy <|-- SorceryStrategy
+    MagicStrategy <|-- IncantationStrategy
+    CombatStrategy <|.. BreathStrategy
+    CombatStrategy <|.. SummonStrategy

@@ -1,0 +1,146 @@
+classDiagram
+    direction TB
+
+    note for Being "executeTurn: prepare() → performAction() → recover() | receiveDamage: vitals.receive → DamagedEvent → statuses.applyBuildup → FallenState if HP = 0 → PoiseBrokenEvent and StaggeredState if poise newly breaks and the Being survives"
+
+    class Being {
+        <<abstract>>
+        +name: string
+        +description: string
+        +runeDrop: number
+        +readonly baseAttributes: Attributes
+        +readonly vitals: Vitals
+        +readonly loadout: Loadout
+        +readonly inventory: Inventory
+        +readonly wallet: Wallet
+        +readonly statuses: StatusTracker
+        +readonly unlockedRecipes: string[]
+        +readonly unlockedInfusions: string[]
+        +readonly unlockedStock: string[]
+        +activeModifiers: Modifier[]
+        +state: BeingState
+        +faction: Faction | undefined
+        +empyreanRole: EmpyreanRole | undefined
+        +combatStrategy: CombatStrategy | undefined
+        +readonly attributes: Attributes
+        +readonly effectiveAttributes: Attributes
+        #readonly observers: BeingObserver[]
+        +executeTurn(target: Combatant) void
+        +prepare() void
+        +performAction(target: Combatant) void
+        +recover() void
+        +receiveDamage(packet: DamagePacket) void
+        +changeState(state: BeingState) void
+        +createFallenState(cause: string) FallenState
+        +notifyObservers(event: BeingEvent) void
+        +attach(observer: BeingObserver) void
+        +detach(observer: BeingObserver) void
+    }
+
+    class Attributes {
+        +vigor: number
+        +mind: number
+        +endurance: number
+        +strength: number
+        +dexterity: number
+        +intelligence: number
+        +faith: number
+        +arcane: number
+    }
+
+    class Vitals {
+        +currentHp: number
+        +maxHp: number
+        +currentFp: number
+        +maxFp: number
+        +currentStamina: number
+        +maxStamina: number
+        +currentPoise: number
+        +maxPoise: number
+        +recalculateMaxPoise(loadout: Loadout) void
+        +receive(packet: DamagePacket) void
+        +isPoiseBroken() boolean
+        +heal(hp: number, fp: number) void
+        +spendCost(cost: ResourceCost) boolean
+        +recover() void
+    }
+
+    class ResourceCost {
+        +stamina: number
+        +fp: number
+    }
+
+    class Wallet {
+        +runes: number
+        +add(amount: number) void
+        +spend(amount: number) boolean
+    }
+
+    class Loadout {
+        +isTwoHanding: boolean
+        +hands: HandEquipment[]
+        +armor: Map~ArmorSlot, Armor~
+        +talismans: Talisman[]
+        +ammunition: Ammunition[]
+        +memorizedSpells: Spell[]
+        +equip(equipment: Equipment) void
+        +setTwoHanding(enabled: boolean) boolean
+        +totalPoise: number
+        +modifiers: Modifier[]
+    }
+
+    class Inventory {
+        +add(item: Item, quantity: number) boolean
+        +remove(item: Item, quantity: number) boolean
+        +has(item: Item, quantity: number) boolean
+    }
+
+    class ItemStack {
+        +readonly item: Item
+        +quantity: number
+    }
+
+    class DamagePacket {
+        +readonly damages: ReadonlyMap~DamageType, number~
+        +readonly statusApplications: readonly StatusApplication[]
+        +readonly poiseDamage: number
+        +readonly godSlaying: boolean
+        +totalDamage: number
+        +withGodSlaying() DamagePacket
+    }
+
+    class StatusTracker {
+        +applyBuildup(application: StatusApplication, target: Being) void
+        +cure(effect: StatusEffect) void
+        +tick(target: Being) void
+    }
+
+    class EffectMeter {
+        +currentBuildup: number
+        +remainingTurns: number
+        +isProcced: boolean
+    }
+
+    class Modifier {
+        +name: string
+        +additive: ReadonlyMap~AttributeName, number~
+        +multiplicative: ReadonlyMap~AttributeName, number~
+        +remainingTurns?: number
+        +modify(attributes: Attributes) Attributes
+    }
+
+    Being "1" *-- "1" Vitals : vitals
+    Being "1" *-- "1" Wallet : wallet
+    Being "1" *-- "1" Inventory : inventory
+    Being "1" *-- "1" Loadout : loadout
+    Being "1" *-- "1" Attributes : baseAttributes
+    Being "1" *-- "1" StatusTracker : statuses
+    Being "1" *-- "0..*" Modifier : activeModifiers
+    Inventory "1" *-- "0..*" ItemStack : stacks
+    Inventory "1" o-- "0..*" Item : uniqueItems
+    ItemStack "1" --> "1" Item : item
+    StatusTracker "1" *-- "0..*" EffectMeter : meters
+    EffectMeter "1" --> "1" StatusEffect : definition
+    Vitals ..> DamagePacket : receives
+    Vitals ..> Loadout : reads poise
+    Vitals ..> ResourceCost : spendCost

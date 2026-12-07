@@ -1,0 +1,150 @@
+classDiagram
+    direction TB
+
+    class DamageSource {
+        <<interface>>
+        +calculateDamage(stats: Attributes) DamagePacket
+        +readonly cost: ResourceCost
+    }
+
+    class HandEquipment {
+        <<abstract>>
+        +baseUpgradeRuneCost: number
+        +canAccept(material: UpgradeMaterial) boolean
+        +getRuneCost(material: UpgradeMaterial) number
+        +getRequiredQuantity(material: UpgradeMaterial) number
+        +onUpgraded(material: UpgradeMaterial) void
+    }
+
+    class Weapon {
+        <<abstract>>
+        #readonly basePhysicalDamage: number
+        +changeUpgradeState(state: WeaponUpgradeState) void
+        +calculateDamage(stats: Attributes) DamagePacket
+        +readonly cost: ResourceCost
+        +onUpgraded(material: UpgradeMaterial) void
+    }
+
+    class MeleeWeapon {
+        +reach: number
+        +canTwoHand: boolean
+        +twoHandedStrengthMultiplier: number
+        +getEffectiveStrength(baseStrength: number, isTwoHanding: boolean) number
+    }
+
+    class RangedWeapon {
+        +range: number
+    }
+
+    class Catalyst {
+    }
+
+    class Shield {
+        +guardBoost: number
+    }
+
+    class WeaponDecorator {
+        <<abstract>>
+        +calculateDamage(stats: Attributes)* DamagePacket
+        +readonly cost: ResourceCost
+    }
+
+    class BloodAffinityDecorator {
+        -arcaneScaling: number
+        +calculateDamage(stats: Attributes) DamagePacket
+    }
+
+    class FireGreaseDecorator {
+        +calculateDamage(stats: Attributes) DamagePacket
+    }
+
+    class ForgeTrack {
+        <<interface>>
+        +kind: TrackKind
+        +maxLevel: number
+        +isInfusable() boolean
+        +canAccept(material: UpgradeMaterial, currentLevel: number) boolean
+        +getRequiredStoneQuantity(currentLevel: number) number
+        +calculateRuneCost(targetLevel: number, baseCost: number) number
+    }
+
+    class StandardForgeTrack {
+        +kind: TrackKind
+        +maxLevel: number
+        +isInfusable() boolean
+        +canAccept(material: UpgradeMaterial, currentLevel: number) boolean
+        +getRequiredStoneQuantity(currentLevel: number) number
+        +calculateRuneCost(targetLevel: number, baseCost: number) number
+    }
+
+    class SomberForgeTrack {
+        +kind: TrackKind
+        +maxLevel: number
+        +isInfusable() boolean
+        +canAccept(material: UpgradeMaterial, currentLevel: number) boolean
+        +getRequiredStoneQuantity(currentLevel: number) number
+        +calculateRuneCost(targetLevel: number, baseCost: number) number
+    }
+
+    class WeaponUpgradeState {
+        <<interface>>
+        +stamp(packet: DamagePacket) DamagePacket
+        +onUpgrade(weapon: Weapon, material: UpgradeMaterial) void
+    }
+
+    class MortalForgedState {
+        +stamp(packet: DamagePacket) DamagePacket
+        +onUpgrade(weapon: Weapon, material: UpgradeMaterial) void
+    }
+
+    class GodSlayingState {
+        +stamp(packet: DamagePacket) DamagePacket
+        +onUpgrade(weapon: Weapon, material: UpgradeMaterial) void
+    }
+
+    class ScalingProfile {
+        +grades: ReadonlyMap~AttributeName, Grade~
+        +calculateBonus(baseDamage: number, stats: Attributes) number
+    }
+
+    class Skill {
+        +name: string
+        +damageMultiplier: number
+    }
+
+    class Spell {
+        <<abstract>>
+        +name: string
+        +motionValue: number
+        +slotsRequired: number
+    }
+
+    class Sorcery {
+        +school: string
+    }
+
+    class Incantation {
+        +tradition: string
+    }
+
+    HandEquipment <|-- Weapon
+    HandEquipment <|-- Shield
+    HandEquipment <|-- Catalyst
+    HandEquipment "0..*" o-- "1" ForgeTrack : track
+    ForgeTrack <|.. StandardForgeTrack
+    ForgeTrack <|.. SomberForgeTrack
+    DamageSource <|.. Weapon
+    Weapon "1" *-- "1" ScalingProfile : scaling
+    Weapon "1" *-- "1" WeaponUpgradeState : upgradeState
+    Catalyst "1" *-- "1" ScalingProfile : scaling
+    WeaponUpgradeState <|.. MortalForgedState
+    WeaponUpgradeState <|.. GodSlayingState
+    Weapon <|-- MeleeWeapon
+    Weapon <|-- RangedWeapon
+    DamageSource <|.. WeaponDecorator
+    WeaponDecorator "1" o-- "1" DamageSource : wraps
+    WeaponDecorator <|-- BloodAffinityDecorator
+    WeaponDecorator <|-- FireGreaseDecorator
+    Weapon "1" o-- "0..1" Skill : equips
+    Spell <|-- Sorcery
+    Spell <|-- Incantation

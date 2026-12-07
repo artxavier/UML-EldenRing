@@ -1,0 +1,223 @@
+classDiagram
+    direction TB
+
+    note for Being "executeTurn: prepare() → performAction() → recover() | receiveDamage: vitals.receive → DamagedEvent → statuses.applyBuildup → FallenState if HP = 0 → PoiseBrokenEvent and StaggeredState if poise newly breaks and the Being survives"
+
+    class Being {
+        <<abstract>>
+        +name: string
+        +description: string
+        +runeDrop: number
+        +readonly baseAttributes: Attributes
+        +readonly vitals: Vitals
+        +readonly loadout: Loadout
+        +readonly inventory: Inventory
+        +readonly wallet: Wallet
+        +readonly statuses: StatusTracker
+        +readonly unlockedRecipes: string[]
+        +readonly unlockedInfusions: string[]
+        +readonly unlockedStock: string[]
+        +activeModifiers: Modifier[]
+        +state: BeingState
+        +faction: Faction | undefined
+        +empyreanRole: EmpyreanRole | undefined
+        +combatStrategy: CombatStrategy | undefined
+        +readonly attributes: Attributes
+        +readonly effectiveAttributes: Attributes
+        #readonly observers: BeingObserver[]
+        +executeTurn(target: Combatant) void
+        +prepare() void
+        +performAction(target: Combatant) void
+        +recover() void
+        +receiveDamage(packet: DamagePacket) void
+        +changeState(state: BeingState) void
+        +createFallenState(cause: string) FallenState
+        +notifyObservers(event: BeingEvent) void
+        +attach(observer: BeingObserver) void
+        +detach(observer: BeingObserver) void
+    }
+
+    class BeingState {
+        <<interface>>
+        +canAct() boolean
+        +handlePhase(being: Being) BeingState
+    }
+
+    class NormalState {
+        +defenseMultiplier: number
+        +canAct() boolean
+        +handlePhase(being: Being) BeingState
+    }
+
+    class StaggeredState {
+        +remainingTurns: number
+        +canAct() boolean
+        +handlePhase(being: Being) BeingState
+    }
+
+    class FallenState {
+        +revivesAfterTurns: number
+        +deathCause: string
+        +canAct() boolean
+        +handlePhase(being: Being) BeingState
+    }
+
+    class BeingObserver {
+        <<interface>>
+        +update(subject: Combatant, event: BeingEvent) void
+    }
+
+    class OuterGod {
+        +governedStatus: StatusEffect | undefined
+        +readonly observedEmpyreans: Being[]
+        +governedEffect: StatusEffect | undefined
+        +vessel: Being | undefined
+        +cosmicInfluence: string
+        +chooseShadow(shadow: Beast) Beast
+        +chooseEmpyrean(candidate: Being, shadow: Beast) void
+        +update(subject: Combatant, event: BeingEvent) void
+    }
+
+    class Emissary {
+        +update(subject: Combatant, event: BeingEvent) void
+    }
+
+    class EmissaryTemplate {
+        +id: string
+        +vesselForm: string
+        +divineDirective: string
+    }
+
+    class BeingEvent {
+        <<abstract>>
+        +readonly timestamp: number
+    }
+
+    class DamagedEvent {
+        +readonly packet: DamagePacket
+    }
+
+    class PoiseBrokenEvent {
+    }
+
+    class StateChangedEvent {
+        +readonly from: BeingState
+        +readonly to: BeingState
+    }
+
+    class FallenEvent {
+        +readonly cause: string
+    }
+
+    class StatusTracker {
+        +applyBuildup(application: StatusApplication, target: Being) void
+        +cure(effect: StatusEffect) void
+        +tick(target: Being) void
+    }
+
+    class EffectMeter {
+        +currentBuildup: number
+        +remainingTurns: number
+        +isProcced: boolean
+    }
+
+    class StatusApplication {
+        +buildup: number
+    }
+
+    class StatusEffectRegistry {
+        +readonly effects: Map~string, StatusEffect~
+        +register(effect: StatusEffect) void
+        +get(name: string) StatusEffect
+    }
+
+    class StatusEffect {
+        <<abstract>>
+        +name: string
+        +buildupThreshold: number
+        +defaultDuration: number
+        +canAffect(target: Being) boolean
+        +onProc(target: Being)* void
+        +onTick(target: Being) void
+    }
+
+    class Hemorrhage {
+        +percentMaxHpDamage: number
+        +onProc(target: Being) void
+    }
+
+    class Frostbite {
+        +percentMaxHpDamage: number
+        +defenseReduction: number
+        +onProc(target: Being) void
+    }
+
+    class Poison {
+        +damagePerTurn: number
+        +onProc(target: Being) void
+        +onTick(target: Being) void
+    }
+
+    class ScarletRot {
+        +percentDamagePerTurn: number
+        +onProc(target: Being) void
+        +onTick(target: Being) void
+    }
+
+    class DestinedDeath {
+        +maxHpReduction: number
+        +percentDamagePerTurn: number
+        +minHpFloor: number
+        +onProc(target: Being) void
+        +onTick(target: Being) void
+    }
+
+    class Madness {
+        +fpDrain: number
+        +staggerTurns: number
+        +canAffect(target: Being) boolean
+        +onProc(target: Being) void
+    }
+
+    class Sleep {
+        +sleepTurns: number
+        +onProc(target: Being) void
+        +onTick(target: Being) void
+    }
+
+    class DeathBlight {
+        +canAffect(target: Being) boolean
+        +onProc(target: Being) void
+    }
+
+    Being "1" *-- "1" StatusTracker : statuses
+    StatusTracker "1" *-- "0..*" EffectMeter : meters
+    EffectMeter "1" --> "1" StatusEffect : definition
+    OuterGod "0..*" --> "0..1" StatusEffect : governedEffect
+    Being <|-- Emissary
+    Emissary "1" --> "1" EmissaryTemplate : template
+    EmissaryTemplate "1" --> "1" OuterGod : serves
+    StatusEffectRegistry "1" o-- "0..*" StatusEffect : shares
+    StatusApplication "1" --> "1" StatusEffect : effect
+    StatusEffect <|-- Hemorrhage
+    StatusEffect <|-- Frostbite
+    StatusEffect <|-- Poison
+    StatusEffect <|-- ScarletRot
+    StatusEffect <|-- DestinedDeath
+    StatusEffect <|-- Madness
+    StatusEffect <|-- Sleep
+    StatusEffect <|-- DeathBlight
+    Being "1" *-- "1" BeingState : state
+    BeingState <|.. NormalState
+    BeingState <|.. StaggeredState
+    BeingState <|.. FallenState
+    BeingEvent <|-- DamagedEvent
+    BeingEvent <|-- FallenEvent
+    BeingEvent <|-- StateChangedEvent
+    BeingEvent <|-- PoiseBrokenEvent
+    Being ..> BeingEvent : emits
+    Being "1" o-- "0..*" BeingObserver : observers
+    BeingObserver <|.. OuterGod
+    BeingObserver <|.. Emissary
+    OuterGod "0..*" --> "0..*" Being : observedEmpyreans
+    Emissary "0..*" --> "1" OuterGod : serves

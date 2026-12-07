@@ -1,0 +1,68 @@
+classDiagram
+    direction TB
+
+    class World {
+        <<singleton>>
+        +readonly instance: World$
+        -readonly regionEntries: Region[]
+        +readonly regions: readonly Region[]
+        +currentAge: Age | undefined
+        -World()
+        +registerRegion(region: Region) void
+        +proclaimNewAge(age: Age) void
+    }
+
+    class Age {
+        +readonly name: string
+        +orderTitle: string
+        +readonly sovereign: Being
+        +readonly capital: Region
+        +readonly union: Union | undefined
+        +readonly patronGod: OuterGod | undefined
+    }
+
+    class Union {
+        +readonly vowTitle: string
+        +readonly sovereign: Being
+        +readonly consort: Being
+    }
+
+    class Region {
+        +readonly name: string
+        +biome: string
+        +readonly dangerTier: number
+        +readonly majorStructure: MajorStructure
+        +mainStructure: MajorStructure
+        +shardbearer: Demigod | undefined
+        +isSealedByThorns: boolean
+    }
+
+    class MajorStructure {
+        +readonly name: string
+        +structureType: string
+        +isLegacyDungeon: boolean
+        +readonly region: Region | undefined
+    }
+
+    class Demigod {
+        +lineageType: string
+    }
+
+    class OuterGod {
+        +governedStatus: StatusEffect | undefined
+        +readonly observedEmpyreans: Being[]
+        +governedEffect: StatusEffect | undefined
+        +vessel: Being | undefined
+        +cosmicInfluence: string
+        +chooseShadow(shadow: Beast) Beast
+        +chooseEmpyrean(candidate: Being, shadow: Beast) void
+        +update(subject: Combatant, event: BeingEvent) void
+    }
+
+    World "1" --> "0..1" Age : currentAge
+    World "1" --> "0..*" Region : regions
+    Age "1" --> "1" Region : capital
+    Age "1" --> "0..1" Union : union
+    Age "1" --> "0..1" OuterGod : patronGod
+    Region "0..1" --> "1" MajorStructure : majorStructure
+    Region "1" --> "0..1" Demigod : shardbearer

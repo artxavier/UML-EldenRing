@@ -1,0 +1,262 @@
+classDiagram
+    direction TB
+
+    note for UpgradeMaterial "enhance: 1. check canAccept, progress.canAdvance & payer.inventory.has → 2. payer.wallet.spend(getRuneCost) → 3. payer.inventory.remove → 4. progress.advance(record) → 5. onUpgraded(material)"
+
+    class Item {
+        <<abstract>>
+        +readonly id: string
+        +readonly kind: ItemKind
+        +readonly name: string
+        +readonly description: string
+        +readonly maxStack: number
+        +readonly runeValue: number
+        +readonly requiresResting: boolean | undefined
+    }
+
+    class Upgradeable {
+        <<interface>>
+        +progress: UpgradeProgress
+        +canAccept(material: UpgradeMaterial) boolean
+        +getRuneCost(material: UpgradeMaterial) number
+        +getRequiredQuantity(material: UpgradeMaterial) number
+        +onUpgraded(material: UpgradeMaterial) void
+    }
+
+    class UpgradeProgress {
+        +level: number
+        +maxLevel: number
+        +history: UpgradeRecord[]
+        +canAdvance() boolean
+        +advance(record: UpgradeRecord) void
+    }
+
+    class UpgradeRecord {
+        +targetLevel: number
+        +runeCost: number
+        +timestamp: number
+    }
+
+    class Equipment {
+        <<abstract>>
+        +weight: number
+    }
+
+    class HandEquipment {
+        <<abstract>>
+        +baseUpgradeRuneCost: number
+        +canAccept(material: UpgradeMaterial) boolean
+        +getRuneCost(material: UpgradeMaterial) number
+        +getRequiredQuantity(material: UpgradeMaterial) number
+        +onUpgraded(material: UpgradeMaterial) void
+    }
+
+    class Armor {
+        +poise: number
+        +damageNegation: Map~DamageType, number~
+        +resistance: Map~StatusEffect, number~
+    }
+
+    class Talisman {
+    }
+
+    class Ammunition {
+        +baseDamage: number
+    }
+
+    class Material {
+        <<abstract>>
+    }
+
+    class CraftingMaterial {
+        +readonly materialKind: CraftingMaterialKind
+        +rarityTier: number
+    }
+
+    class UpgradeMaterial {
+        +category: UpgradeCategory
+        +tier: number
+        +isFinal: boolean
+        +trackKind?: TrackKind
+        +enhance(target: Upgradeable, payer: Being) boolean
+    }
+
+    class CrystalTear {
+    }
+
+    class Consumable {
+        <<abstract>>
+        +use(actor: Combatant, target: Combatant) Effect[]
+        #canConsume(actor: Combatant) boolean
+        #produceEffects(actor: Combatant, target: Combatant)* Effect[]
+        #onConsumed(actor: Combatant) void
+    }
+
+    class ExpendableConsumable {
+        <<abstract>>
+        #onConsumed(actor: Combatant) void
+    }
+
+    class Bolus {
+        #produceEffects(actor: Combatant, target: Combatant) Effect[]
+    }
+
+    class Grease {
+        +durationTurns: number
+        #produceEffects(actor: Combatant, target: Combatant) Effect[]
+    }
+
+    class ThrowingKnife {
+        +scalingFactor: number
+        #produceEffects(actor: Combatant, target: Combatant) Effect[]
+    }
+
+    class CuredMeatAndLiver {
+        +durationTurns: number
+        #produceEffects(actor: Combatant, target: Combatant) Effect[]
+    }
+
+    class GlintstoneAndGravityTool {
+        +projectileCount: number
+        #produceEffects(actor: Combatant, target: Combatant) Effect[]
+    }
+
+    class ReusableConsumable {
+        <<abstract>>
+        #canConsume(actor: Combatant) boolean
+        #onConsumed(actor: Combatant) void
+    }
+
+    class Flask {
+        <<abstract>>
+        +charges: number
+        +maxCharges: number
+        +potencyMultiplier: number
+        +replenish() void
+        +canAccept(material: UpgradeMaterial) boolean
+        +getRuneCost(material: UpgradeMaterial) number
+        +getRequiredQuantity(material: UpgradeMaterial) number
+        +onUpgraded(material: UpgradeMaterial) void
+    }
+
+    class CrimsonFlask {
+        +baseHealAmount: number
+        #produceEffects(actor: Combatant, target: Combatant) Effect[]
+    }
+
+    class CeruleanFlask {
+        +baseFpRestoreAmount: number
+        #produceEffects(actor: Combatant, target: Combatant) Effect[]
+    }
+
+    class WondrousPhysickFlask {
+        #produceEffects(actor: Combatant, target: Combatant) Effect[]
+    }
+
+    class CraftableContainer {
+        <<abstract>>
+        +charges: number
+        +maxCharges: number
+    }
+
+    class ThrowingPot {
+        +containerTier: string
+        #produceEffects(actor: Combatant, target: Combatant) Effect[]
+    }
+
+    class PerfumeConsumable {
+        +areaRadius: number
+        #produceEffects(actor: Combatant, target: Combatant) Effect[]
+    }
+
+    class ReusableTool {
+        +cooldownTurns: number
+        +cost: ResourceCost
+        +baseDamage: number
+        +damageType: DamageType
+        +applications: readonly StatusApplication[]
+        +remainingCooldown: number
+        #produceEffects(actor: Combatant, target: Combatant) Effect[]
+    }
+
+    class SpiritAsh {
+        +materialize(factory: SpiritFactory) Spirit
+        +canAccept(material: UpgradeMaterial) boolean
+        +getRuneCost(material: UpgradeMaterial) number
+        +getRequiredQuantity(material: UpgradeMaterial) number
+        +onUpgraded(material: UpgradeMaterial) void
+    }
+
+    class AshOfWarItem {
+        +grantsAffinity: string
+    }
+
+    class KeyItem {
+        +category: KeyItemCategory
+        +runeYield: number
+        +isRestored: boolean
+    }
+
+    class Unlockable {
+        <<interface>>
+        +unlockFor(bearer: Being) void
+    }
+
+    class RecipeUnlock {
+        +recipeId: string
+        +unlockFor(bearer: Being) void
+    }
+
+    class InfusionUnlock {
+        +affinityName: string
+        +unlockFor(bearer: Being) void
+    }
+
+    class StockUnlock {
+        +itemId: string
+        +unlockFor(bearer: Being) void
+    }
+
+    Unlockable <|.. RecipeUnlock
+    Unlockable <|.. InfusionUnlock
+    Unlockable <|.. StockUnlock
+    Item <|-- Equipment
+    Equipment <|-- HandEquipment
+    Equipment <|-- Armor
+    Equipment <|-- Talisman
+    Equipment <|-- Ammunition
+    Item <|-- Consumable
+    Consumable <|-- ExpendableConsumable
+    ExpendableConsumable <|-- Bolus
+    ExpendableConsumable <|-- Grease
+    ExpendableConsumable <|-- ThrowingKnife
+    ExpendableConsumable <|-- CuredMeatAndLiver
+    ExpendableConsumable <|-- GlintstoneAndGravityTool
+    Consumable <|-- ReusableConsumable
+    ReusableConsumable <|-- Flask
+    Flask <|-- CrimsonFlask
+    Flask <|-- CeruleanFlask
+    Flask <|-- WondrousPhysickFlask
+    ReusableConsumable <|-- CraftableContainer
+    CraftableContainer <|-- ThrowingPot
+    CraftableContainer <|-- PerfumeConsumable
+    ReusableConsumable <|-- ReusableTool
+    Item <|-- Material
+    Material <|-- CraftingMaterial
+    Material <|-- UpgradeMaterial
+    Material <|-- CrystalTear
+    Item <|-- SpiritAsh
+    Item <|-- AshOfWarItem
+    Item <|-- KeyItem
+    Upgradeable <|.. HandEquipment
+    Upgradeable <|.. Flask
+    Upgradeable <|.. SpiritAsh
+    HandEquipment "1" *-- "1" UpgradeProgress : progress
+    Flask "1" *-- "1" UpgradeProgress : progress
+    SpiritAsh "1" *-- "1" UpgradeProgress : progress
+    UpgradeProgress "1" *-- "0..*" UpgradeRecord : history
+    UpgradeRecord "1" --> "1" UpgradeMaterial : material
+    UpgradeMaterial ..> Upgradeable : enhances
+    UpgradeMaterial ..> UpgradeRecord : creates
+    KeyItem "1" --> "0..*" Unlockable : unlocks
+    WondrousPhysickFlask "1" o-- "0..2" CrystalTear : mixes

@@ -1,0 +1,258 @@
+classDiagram
+    direction TB
+
+    note for Being "executeTurn: prepare() → performAction() → recover() | receiveDamage: vitals.receive → DamagedEvent → statuses.applyBuildup → FallenState if HP = 0 → PoiseBrokenEvent and StaggeredState if poise newly breaks and the Being survives"
+    note for FormDecorator "Combatant properties delegate to wrapped by default; executeTurn composes prepare(), performAction(), and recover()"
+
+    class Combatant {
+        <<interface>>
+        +readonly name: string
+        +readonly core: Being
+        +readonly vitals: Vitals
+        +readonly attributes: Attributes
+        +readonly effectiveAttributes: Attributes
+        +readonly combatStrategy: CombatStrategy | undefined
+        +executeTurn(target: Combatant) void
+        +prepare() void
+        +performAction(target: Combatant) void
+        +recover() void
+        +receiveDamage(packet: DamagePacket) void
+        +attach(observer: BeingObserver) void
+        +detach(observer: BeingObserver) void
+    }
+
+    class Being {
+        <<abstract>>
+        +name: string
+        +description: string
+        +runeDrop: number
+        +readonly baseAttributes: Attributes
+        +readonly vitals: Vitals
+        +readonly loadout: Loadout
+        +readonly inventory: Inventory
+        +readonly wallet: Wallet
+        +readonly statuses: StatusTracker
+        +readonly unlockedRecipes: string[]
+        +readonly unlockedInfusions: string[]
+        +readonly unlockedStock: string[]
+        +activeModifiers: Modifier[]
+        +state: BeingState
+        +faction: Faction | undefined
+        +empyreanRole: EmpyreanRole | undefined
+        +combatStrategy: CombatStrategy | undefined
+        +readonly attributes: Attributes
+        +readonly effectiveAttributes: Attributes
+        #readonly observers: BeingObserver[]
+        +executeTurn(target: Combatant) void
+        +prepare() void
+        +performAction(target: Combatant) void
+        +recover() void
+        +receiveDamage(packet: DamagePacket) void
+        +changeState(state: BeingState) void
+        +createFallenState(cause: string) FallenState
+        +notifyObservers(event: BeingEvent) void
+        +attach(observer: BeingObserver) void
+        +detach(observer: BeingObserver) void
+    }
+
+    class FormDecorator {
+        <<abstract>>
+        +readonly wrapped: Combatant
+        +readonly core: Being
+        +readonly name: string
+        +readonly vitals: Vitals
+        +readonly attributes: Attributes
+        +readonly effectiveAttributes: Attributes
+        +readonly combatStrategy: CombatStrategy | undefined
+        +executeTurn(target: Combatant) void
+        +prepare() void
+        +performAction(target: Combatant) void
+        +recover() void
+        +receiveDamage(packet: DamagePacket) void
+        +attach(observer: BeingObserver) void
+        +detach(observer: BeingObserver) void
+    }
+
+    class ApotheosisDecorator {
+        +readonly ascendedTitle: string
+        +readonly powerMultiplier: number
+        +readonly extraOptions: readonly WeightedOption[]
+        +readonly name: string
+        +readonly effectiveAttributes: Attributes
+        +readonly combatStrategy: CombatStrategy | undefined
+    }
+
+    class OuterGodAvatarDecorator {
+        +readonly emanates: StatusApplication
+        +performAction(target: Combatant) void
+    }
+
+    class Faction {
+        +name: string
+        +isHostileTo(other: Faction) boolean
+    }
+
+    class EmpyreanRole {
+    }
+
+    class Divinity {
+        <<abstract>>
+        +domain: string
+        +receiveDamage(packet: DamagePacket) void
+    }
+
+    class Demigod {
+        +lineageType: string
+    }
+
+    class OuterGod {
+        +governedStatus: StatusEffect | undefined
+        +readonly observedEmpyreans: Being[]
+        +governedEffect: StatusEffect | undefined
+        +vessel: Being | undefined
+        +cosmicInfluence: string
+        +chooseShadow(shadow: Beast) Beast
+        +chooseEmpyrean(candidate: Being, shadow: Beast) void
+        +update(subject: Combatant, event: BeingEvent) void
+    }
+
+    class Mortal {
+        <<abstract>>
+        +origin: string
+    }
+
+    class Human {
+        +isTarnished: boolean
+        +graceSight: boolean
+    }
+
+    class Giant {
+        +flameCurse: boolean
+        +fellGodVessel: boolean
+    }
+
+    class DemiHuman {
+        +packRole: string
+        +nocturnalFrenzy: boolean
+    }
+
+    class Omen {
+        +hornCount: number
+        +hasOmenBairn: boolean
+    }
+
+    class Misbegotten {
+        +crucibleAspect: string
+        +isEnslaved: boolean
+    }
+
+    class Dragon {
+        <<abstract>>
+        +element: DamageType
+    }
+
+    class AncientDragon {
+        +scaleType: string
+        +lightningColor: string
+    }
+
+    class Dragonkin {
+        +iceLightningAffinity: number
+        +hasWings: boolean
+    }
+
+    class Undead {
+        <<abstract>>
+        +deathAffinity: number
+    }
+
+    class Skeleton {
+        +createFallenState(cause: string) FallenState
+    }
+
+    class DeathBird {
+        +ghostflameIntensity: number
+        +riteRole: string
+    }
+
+    class Construct {
+        <<abstract>>
+        +powerSource: string
+    }
+
+    class Albinauric {
+        +generation: number
+    }
+
+    class Golem {
+        +material: string
+        +weakSpot: string
+    }
+
+    class Puppet {
+        +soulIntact: boolean
+        +starlightPotency: number
+    }
+
+    class Beast {
+        <<abstract>>
+        +isCorrupted: boolean
+    }
+
+    class Wildlife {
+        +habitat: string
+    }
+
+    class DivineBeast {
+        +isCrucibleTouched: boolean
+        +tempestElement: DamageType
+    }
+
+    class Spirit {
+    }
+
+    class SpiritTemplate {
+        +id: string
+        +name: string
+        +maxHp: number
+        +options: WeightedOption[]
+    }
+
+    Combatant <|.. Being
+    Being "1" *-- "0..1" EmpyreanRole : empyreanRole
+    Being "0..*" --> "0..1" Faction : faction
+    EmpyreanRole "1" --> "1" Beast : shadow
+    EmpyreanRole "1" --> "1" OuterGod : chosenBy
+    Combatant <|.. FormDecorator
+    FormDecorator "1" o-- "1" Combatant : wrapped
+    FormDecorator "1" --> "1" Being : core
+    FormDecorator <|-- ApotheosisDecorator
+    FormDecorator <|-- OuterGodAvatarDecorator
+    Faction "0..*" --> "0..*" Faction : hostileTo
+    Being <|-- Divinity
+    Divinity <|-- OuterGod
+    Divinity <|-- Demigod
+    Being <|-- Mortal
+    Mortal <|-- Human
+    Mortal <|-- Giant
+    Mortal <|-- DemiHuman
+    Mortal <|-- Omen
+    Mortal <|-- Misbegotten
+    Being <|-- Dragon
+    Dragon <|-- AncientDragon
+    Dragon <|-- Dragonkin
+    Being <|-- Undead
+    Undead <|-- Skeleton
+    Undead <|-- DeathBird
+    Being <|-- Construct
+    Construct <|-- Albinauric
+    Construct <|-- Golem
+    Construct <|-- Puppet
+    Being <|-- Spirit
+    Being <|-- Beast
+    Beast <|-- Wildlife
+    Beast <|-- DivineBeast
+    OuterGod "0..*" --> "0..*" Being : observedEmpyreans
+    Demigod "0..*" --> "0..2" Being : descends from
+    Construct "0..*" --> "0..1" Being : created by
+    Spirit "0..*" --> "0..1" Being : remnant of

@@ -1,0 +1,86 @@
+classDiagram
+    direction TB
+
+    class CombatCommand {
+        <<interface>>
+        +execute(actor: Combatant, target: Combatant) ActionResult
+    }
+
+    class ActionResult {
+        +effects: readonly Effect[]
+        +cost: ResourceCost
+    }
+
+    class WeaponAttackCommand {
+        -motionValue: number
+        -staminaMultiplier: number
+        -speedMultiplier: number
+        -chargeMultiplier: number
+        -poiseDamage: number
+        +execute(actor: Combatant, target: Combatant) ActionResult
+    }
+
+    class RangedAttackCommand {
+        -headshotMultiplier: number
+        -aimPrecision: number
+        +execute(actor: Combatant, target: Combatant) ActionResult
+    }
+
+    class AshOfWarCommand {
+        +execute(actor: Combatant, target: Combatant) ActionResult
+    }
+
+    class CastSorceryCommand {
+        +execute(actor: Combatant, target: Combatant) ActionResult
+    }
+
+    class CastIncantationCommand {
+        +execute(actor: Combatant, target: Combatant) ActionResult
+    }
+
+    class BreathAttackCommand {
+        -areaRadius: number
+        -baseDamage: number
+        +execute(actor: Combatant, target: Combatant) ActionResult
+    }
+
+    class SummonSpiritCommand {
+        +execute(actor: Combatant, target: Combatant) ActionResult
+    }
+
+    class UseConsumableCommand {
+        +execute(actor: Combatant, target: Combatant) ActionResult
+    }
+
+    class Effect {
+        <<interface>>
+        +apply(actor: Combatant, target: Combatant) void
+    }
+
+    class DamageEffect {
+        +apply(actor: Combatant, target: Combatant) void
+    }
+
+    class HealEffect {
+        +hpAmount: number
+        +fpAmount: number
+        +apply(actor: Combatant, target: Combatant) void
+    }
+
+    class SummonEffect {
+        +apply(actor: Combatant, target: Combatant) void
+    }
+
+    ActionResult "1" *-- "0..*" Effect : effects
+    Effect <|.. DamageEffect
+    Effect <|.. HealEffect
+    Effect <|.. SummonEffect
+    CombatCommand <|.. WeaponAttackCommand
+    CombatCommand <|.. RangedAttackCommand
+    CombatCommand <|.. AshOfWarCommand
+    CombatCommand <|.. CastSorceryCommand
+    CombatCommand <|.. CastIncantationCommand
+    CombatCommand <|.. BreathAttackCommand
+    CombatCommand <|.. SummonSpiritCommand
+    CombatCommand <|.. UseConsumableCommand
+    CombatCommand ..> ActionResult : produces

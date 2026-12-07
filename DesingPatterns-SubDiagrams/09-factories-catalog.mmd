@@ -1,0 +1,195 @@
+classDiagram
+    direction TB
+
+    note for ItemCatalogEntry "ItemKind acts as the discriminant for JSON deserialization: each of the 16 values maps 1-to-1 to a concrete catalog entry subclass"
+
+    class BeingFactory~T extends Being, V~ {
+        <<interface>>
+        +createBeing(variant: V) T
+    }
+
+    class DivinityFactory {
+        +createBeing(variant: DivinityVariant) Divinity
+    }
+
+    class MortalFactory {
+        +createBeing(variant: MortalVariant) Mortal
+    }
+
+    class DragonFactory {
+        +createBeing(variant: DragonVariant) Dragon
+    }
+
+    class UndeadFactory {
+        +createBeing(variant: UndeadVariant) Undead
+    }
+
+    class ConstructFactory {
+        +createBeing(variant: ConstructVariant) Construct
+    }
+
+    class BeastFactory {
+        +createBeing(variant: BeastVariant) Beast
+    }
+
+    class SpiritFactory {
+        +createBeing(variant: SpiritTemplate) Spirit
+    }
+
+    class EmissaryFactory {
+        +createBeing(variant: EmissaryTemplate) Emissary
+    }
+
+    class ItemFactory {
+        -catalog: Map~string, ItemCatalogEntry~
+        +loadCatalog(entries: ItemCatalogEntry[]) void
+        +createItem(id: string) Item
+    }
+
+    class ItemCatalogEntry {
+        <<abstract>>
+        +id: string
+        +kind: ItemKind
+        +name: string
+        +description: string
+        +maxStack: number
+        +runeValue: number
+    }
+
+    class MeleeWeaponCatalogEntry {
+        +category: MeleeWeaponCategory
+        +basePhysicalDamage: number
+        +reach: number
+        +canTwoHand: boolean
+        +twoHandedStrengthMultiplier: number
+    }
+
+    class RangedWeaponCatalogEntry {
+        +category: RangedWeaponCategory
+        +basePhysicalDamage: number
+        +range: number
+    }
+
+    class CatalystCatalogEntry {
+        +category: CatalystCategory
+    }
+
+    class ShieldCatalogEntry {
+        +category: ShieldCategory
+        +guardBoost: number
+    }
+
+    class ArmorCatalogEntry {
+        +slot: ArmorSlot
+        +poise: number
+        +weight: number
+        +damageNegation: ReadonlyMap~DamageType, number~
+        +resistance: ReadonlyMap~string, number~
+    }
+
+    class TalismanCatalogEntry {
+        +weight: number
+    }
+
+    class AmmunitionCatalogEntry {
+        +category: AmmunitionCategory
+        +baseDamage: number
+    }
+
+    class UpgradeMaterialCatalogEntry {
+        +category: UpgradeCategory
+        +tier: number
+        +isFinal: boolean
+        +trackKind?: TrackKind
+    }
+
+    class CraftingMaterialCatalogEntry {
+        +materialKind: CraftingMaterialKind
+        +rarityTier: number
+    }
+
+    class SpiritAshCatalogEntry {
+    }
+
+    class FlaskCatalogEntry {
+        +flaskKind: FlaskKind
+        +maxCharges: number
+        +potencyMultiplier: number
+        +baseHealAmount?: number
+        +baseFpRestoreAmount?: number
+    }
+
+    class HandEquipmentCatalogEntry {
+        <<abstract>>
+        +baseUpgradeRuneCost: number
+        +trackKind: TrackKind
+    }
+
+    class ExpendableCatalogEntry {
+        +consumableKind: ExpendableKind
+        +durationTurns?: number
+        +scalingFactor?: number
+        +projectileCount?: number
+        +curesStatusNames?: string[]
+    }
+
+    class ReusableCatalogEntry {
+        +consumableKind: ReusableKind
+        +requiresResting: boolean
+        +maxCharges?: number
+        +containerTier?: string
+        +areaRadius?: number
+        +cooldownTurns?: number
+    }
+
+    class CrystalTearCatalogEntry {
+    }
+
+    class AshOfWarCatalogEntry {
+        +grantsAffinity: string
+    }
+
+    class KeyItemCatalogEntry {
+        +category: KeyItemCategory
+        +runeYield: number
+        +isRestored: boolean
+    }
+
+    class Item {
+        <<abstract>>
+        +readonly id: string
+        +readonly kind: ItemKind
+        +readonly name: string
+        +readonly description: string
+        +readonly maxStack: number
+        +readonly runeValue: number
+        +readonly requiresResting: boolean | undefined
+    }
+
+    BeingFactory <|.. DivinityFactory : <<bind>> T<-Divinity, V<-DivinityVariant
+    BeingFactory <|.. MortalFactory : <<bind>> T<-Mortal, V<-MortalVariant
+    BeingFactory <|.. DragonFactory : <<bind>> T<-Dragon, V<-DragonVariant
+    BeingFactory <|.. UndeadFactory : <<bind>> T<-Undead, V<-UndeadVariant
+    BeingFactory <|.. ConstructFactory : <<bind>> T<-Construct, V<-ConstructVariant
+    BeingFactory <|.. SpiritFactory : <<bind>> T<-Spirit, V<-SpiritTemplate
+    BeingFactory <|.. EmissaryFactory : <<bind>> T<-Emissary, V<-EmissaryTemplate
+    BeingFactory <|.. BeastFactory : <<bind>> T<-Beast, V<-BeastVariant
+    ItemCatalogEntry <|-- HandEquipmentCatalogEntry
+    HandEquipmentCatalogEntry <|-- MeleeWeaponCatalogEntry
+    HandEquipmentCatalogEntry <|-- RangedWeaponCatalogEntry
+    HandEquipmentCatalogEntry <|-- CatalystCatalogEntry
+    HandEquipmentCatalogEntry <|-- ShieldCatalogEntry
+    ItemCatalogEntry <|-- ArmorCatalogEntry
+    ItemCatalogEntry <|-- TalismanCatalogEntry
+    ItemCatalogEntry <|-- AmmunitionCatalogEntry
+    ItemCatalogEntry <|-- FlaskCatalogEntry
+    ItemCatalogEntry <|-- ExpendableCatalogEntry
+    ItemCatalogEntry <|-- ReusableCatalogEntry
+    ItemCatalogEntry <|-- UpgradeMaterialCatalogEntry
+    ItemCatalogEntry <|-- CraftingMaterialCatalogEntry
+    ItemCatalogEntry <|-- CrystalTearCatalogEntry
+    ItemCatalogEntry <|-- SpiritAshCatalogEntry
+    ItemCatalogEntry <|-- AshOfWarCatalogEntry
+    ItemCatalogEntry <|-- KeyItemCatalogEntry
+    ItemFactory ..> ItemCatalogEntry : reads
+    ItemFactory ..> Item : creates
