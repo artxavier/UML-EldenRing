@@ -1,0 +1,1670 @@
+classDiagram
+    direction TB
+
+    note "Role distinction: Effect = instant action result | StatusEffect = persistent condition with buildup meter | Modifier = numeric attribute adjustment | FormDecorator = structural form and identity shift"
+    note for Being "executeTurn: prepare() → performAction() → recover() | receiveDamage: vitals.receive → DamagedEvent → statuses.applyBuildup → FallenState if HP = 0 → PoiseBrokenEvent and StaggeredState if poise newly breaks and the Being survives"
+    note for FormDecorator "Combatant properties delegate to wrapped by default; executeTurn composes prepare(), performAction(), and recover()"
+    note for ItemCatalogEntry "ItemKind acts as the discriminant for JSON deserialization: each of the 16 values maps 1-to-1 to a concrete catalog entry subclass"
+    note for UpgradeMaterial "enhance: 1. check canAccept, progress.canAdvance & payer.inventory.has → 2. payer.wallet.spend(getRuneCost) → 3. payer.inventory.remove → 4. progress.advance(record) → 5. onUpgraded(material)"
+
+    %% ==========================================
+    %% 1. CORE: COMBATANT, BEING & COMPONENTS
+    %% ==========================================
+    class Combatant {
+        <<interface>>
+        +readonly name: string
+        +readonly core: Being
+        +readonly vitals: Vitals
+        +readonly attributes: Attributes
+        +readonly effectiveAttributes: Attributes
+        +readonly combatStrategy: CombatStrategy | undefined
+        +executeTurn(target: Combatant) void
+        +prepare() void
+        +performAction(target: Combatant) void
+        +recover() void
+        +receiveDamage(packet: DamagePacket) void
+        +attach(observer: BeingObserver) void
+        +detach(observer: BeingObserver) void
+    }
+
+    class Being {
+        <<abstract>>
+        +name: string
+        +description: string
+        +runeDrop: number
+        +readonly baseAttributes: Attributes
+        +readonly vitals: Vitals
+        +readonly loadout: Loadout
+        +readonly inventory: Inventory
+        +readonly wallet: Wallet
+        +readonly statuses: StatusTracker
+        +readonly unlockedRecipes: string[]
+        +readonly unlockedInfusions: string[]
+        +readonly unlockedStock: string[]
+        +activeModifiers: Modifier[]
+        +state: BeingState
+        +faction: Faction | undefined
+        +empyreanRole: EmpyreanRole | undefined
+        +combatStrategy: CombatStrategy | undefined
+        +readonly attributes: Attributes
+        +readonly effectiveAttributes: Attributes
+        #readonly observers: BeingObserver[]
+        +executeTurn(target: Combatant) void
+        +prepare() void
+        +performAction(target: Combatant) void
+        +recover() void
+        +receiveDamage(packet: DamagePacket) void
+        +changeState(state: BeingState) void
+        +createFallenState(cause: string) FallenState
+        +notifyObservers(event: BeingEvent) void
+        +attach(observer: BeingObserver) void
+        +detach(observer: BeingObserver) void
+    }
+
+    class Vitals {
+        +currentHp: number
+        +maxHp: number
+        +currentFp: number
+        +maxFp: number
+        +currentStamina: number
+        +maxStamina: number
+        +currentPoise: number
+        +maxPoise: number
+        +recalculateMaxPoise(loadout: Loadout) void
+        +receive(packet: DamagePacket) void
+        +isPoiseBroken() boolean
+        +heal(hp: number, fp: number) void
+        +spendCost(cost: ResourceCost) boolean
+        +recover() void
+    }
+
+    class Wallet {
+        +runes: number
+        +add(amount: number) void
+        +spend(amount: number) boolean
+    }
+
+    class Inventory {
+        +add(item: Item, quantity: number) boolean
+        +remove(item: Item, quantity: number) boolean
+        +has(item: Item, quantity: number) boolean
+    }
+
+    class ItemStack {
+        +readonly item: Item
+        +quantity: number
+    }
+
+    class Loadout {
+        +isTwoHanding: boolean
+        +hands: HandEquipment[]
+        +armor: Map~ArmorSlot, Armor~
+        +talismans: Talisman[]
+        +ammunition: Ammunition[]
+        +memorizedSpells: Spell[]
+        +equip(equipment: Equipment) void
+        +setTwoHanding(enabled: boolean) boolean
+        +totalPoise: number
+        +modifiers: Modifier[]
+    }
+
+    class StatusTracker {
+        +applyBuildup(application: StatusApplication, target: Being) void
+        +cure(effect: StatusEffect) void
+        +tick(target: Being) void
+    }
+
+    class EffectMeter {
+        +currentBuildup: number
+        +remainingTurns: number
+        +isProcced: boolean
+    }
+
+    class Attributes {
+        +vigor: number
+        +mind: number
+        +endurance: number
+        +strength: number
+        +dexterity: number
+        +intelligence: number
+        +faith: number
+        +arcane: number
+    }
+
+    class EmpyreanRole {
+    }
+
+    Combatant <|.. Being
+    Being "1" *-- "1" Vitals : vitals
+    Being "1" *-- "1" Wallet : wallet
+    Being "1" *-- "1" Inventory : inventory
+    Being "1" *-- "1" Loadout : loadout
+    Being "1" *-- "1" StatusTracker : statuses
+    Being "1" *-- "1" Attributes : baseAttributes
+    Being "1" *-- "0..*" Modifier : activeModifiers
+    Being "1" *-- "0..1" EmpyreanRole : empyreanRole
+    Being "0..*" --> "0..1" Faction : faction
+
+    Inventory "1" *-- "0..*" ItemStack : stacks
+    Inventory "1" o-- "0..*" Item : uniqueItems
+    ItemStack "1" --> "1" Item : item
+    StatusTracker "1" *-- "0..*" EffectMeter : meters
+    EffectMeter "1" --> "1" StatusEffect : definition
+    EmpyreanRole "1" --> "1" Beast : shadow
+    EmpyreanRole "1" --> "1" OuterGod : chosenBy
+
+    %% ==========================================
+    %% 2. BEING HIERARCHY & FORM DECORATOR
+    %% ==========================================
+    class Divinity {
+        <<abstract>>
+        +domain: string
+        +receiveDamage(packet: DamagePacket) void
+    }
+    class OuterGod {
+        +governedStatus: StatusEffect | undefined
+        +readonly observedEmpyreans: Being[]
+        +governedEffect: StatusEffect | undefined
+        +vessel: Being | undefined
+        +cosmicInfluence: string
+        +chooseShadow(shadow: Beast) Beast
+        +chooseEmpyrean(candidate: Being, shadow: Beast) void
+        +update(subject: Combatant, event: BeingEvent) void
+    }
+    class Demigod {
+        +lineageType: string
+    }
+
+    class FormDecorator {
+        <<abstract>>
+        +readonly wrapped: Combatant
+        +readonly core: Being
+        +readonly name: string
+        +readonly vitals: Vitals
+        +readonly attributes: Attributes
+        +readonly effectiveAttributes: Attributes
+        +readonly combatStrategy: CombatStrategy | undefined
+        +executeTurn(target: Combatant) void
+        +prepare() void
+        +performAction(target: Combatant) void
+        +recover() void
+        +receiveDamage(packet: DamagePacket) void
+        +attach(observer: BeingObserver) void
+        +detach(observer: BeingObserver) void
+    }
+    class ApotheosisDecorator {
+        +readonly ascendedTitle: string
+        +readonly powerMultiplier: number
+        +readonly extraOptions: readonly WeightedOption[]
+        +readonly name: string
+        +readonly effectiveAttributes: Attributes
+        +readonly combatStrategy: CombatStrategy | undefined
+    }
+    class OuterGodAvatarDecorator {
+        +readonly emanates: StatusApplication
+        +performAction(target: Combatant) void
+    }
+
+    class Mortal {
+        <<abstract>>
+        +origin: string
+    }
+    class Human {
+        +isTarnished: boolean
+        +graceSight: boolean
+    }
+    class Giant {
+        +flameCurse: boolean
+        +fellGodVessel: boolean
+    }
+    class DemiHuman {
+        +packRole: string
+        +nocturnalFrenzy: boolean
+    }
+    class Omen {
+        +hornCount: number
+        +hasOmenBairn: boolean
+    }
+    class Misbegotten {
+        +crucibleAspect: string
+        +isEnslaved: boolean
+    }
+
+    class Dragon {
+        <<abstract>>
+        +element: DamageType
+    }
+    class AncientDragon {
+        +scaleType: string
+        +lightningColor: string
+    }
+    class Dragonkin {
+        +iceLightningAffinity: number
+        +hasWings: boolean
+    }
+
+    class Undead {
+        <<abstract>>
+        +deathAffinity: number
+    }
+    class Skeleton {
+        +createFallenState(cause: string) FallenState
+    }
+    class DeathBird {
+        +ghostflameIntensity: number
+        +riteRole: string
+    }
+
+    class Construct {
+        <<abstract>>
+        +powerSource: string
+    }
+    class Albinauric {
+        +generation: number
+    }
+    class Golem {
+        +material: string
+        +weakSpot: string
+    }
+    class Puppet {
+        +soulIntact: boolean
+        +starlightPotency: number
+    }
+
+    class Spirit {
+    }
+
+    class Emissary {
+        +update(subject: Combatant, event: BeingEvent) void
+    }
+
+    class Beast {
+        <<abstract>>
+        +isCorrupted: boolean
+    }
+    class Wildlife {
+        +habitat: string
+    }
+    class DivineBeast {
+        +isCrucibleTouched: boolean
+        +tempestElement: DamageType
+    }
+
+    class Faction {
+        +name: string
+        +isHostileTo(other: Faction) boolean
+    }
+
+    Combatant <|.. FormDecorator
+    FormDecorator "1" o-- "1" Combatant : wrapped
+    FormDecorator "1" --> "1" Being : core
+    FormDecorator <|-- ApotheosisDecorator
+    FormDecorator <|-- OuterGodAvatarDecorator
+    OuterGodAvatarDecorator "1" *-- "1" StatusApplication : emanates
+    Faction "0..*" --> "0..*" Faction : hostileTo
+
+    Being <|-- Divinity
+    Divinity <|-- OuterGod
+    Divinity <|-- Demigod
+    OuterGod "0..*" --> "0..1" StatusEffect : governedEffect
+
+    Being <|-- Mortal
+    Mortal <|-- Human
+    Mortal <|-- Giant
+    Mortal <|-- DemiHuman
+    Mortal <|-- Omen
+    Mortal <|-- Misbegotten
+
+    Being <|-- Dragon
+    Dragon <|-- AncientDragon
+    Dragon <|-- Dragonkin
+
+    Being <|-- Undead
+    Undead <|-- Skeleton
+    Undead <|-- DeathBird
+
+    Being <|-- Construct
+    Construct <|-- Albinauric
+    Construct <|-- Golem
+    Construct <|-- Puppet
+
+    Being <|-- Spirit
+    Being <|-- Emissary
+    Emissary "1" --> "1" EmissaryTemplate : template
+
+    Being <|-- Beast
+    Beast <|-- Wildlife
+    Beast <|-- DivineBeast
+
+    %% ==========================================
+    %% 3. FACTORY METHOD PATTERN (GoF + <<bind>>)
+    %% ==========================================
+    class SpiritTemplate {
+        +id: string
+        +name: string
+        +maxHp: number
+        +options: WeightedOption[]
+    }
+
+    class EmissaryTemplate {
+        +id: string
+        +vesselForm: string
+        +divineDirective: string
+    }
+
+    class BeingFactory~T extends Being, V~ {
+        <<interface>>
+        +createBeing(variant: V) T
+    }
+    class DivinityFactory {
+        +createBeing(variant: DivinityVariant) Divinity
+    }
+    class MortalFactory {
+        +createBeing(variant: MortalVariant) Mortal
+    }
+    class DragonFactory {
+        +createBeing(variant: DragonVariant) Dragon
+    }
+    class UndeadFactory {
+        +createBeing(variant: UndeadVariant) Undead
+    }
+    class ConstructFactory {
+        +createBeing(variant: ConstructVariant) Construct
+    }
+    class SpiritFactory {
+        +createBeing(variant: SpiritTemplate) Spirit
+    }
+    class EmissaryFactory {
+        +createBeing(variant: EmissaryTemplate) Emissary
+    }
+    class BeastFactory {
+        +createBeing(variant: BeastVariant) Beast
+    }
+
+    SpiritTemplate "1" *-- "1" Attributes : baseAttributes
+    EmissaryTemplate "1" --> "1" OuterGod : serves
+    BeingFactory <|.. DivinityFactory : <<bind>> T<-Divinity, V<-DivinityVariant
+    BeingFactory <|.. MortalFactory : <<bind>> T<-Mortal, V<-MortalVariant
+    BeingFactory <|.. DragonFactory : <<bind>> T<-Dragon, V<-DragonVariant
+    BeingFactory <|.. UndeadFactory : <<bind>> T<-Undead, V<-UndeadVariant
+    BeingFactory <|.. ConstructFactory : <<bind>> T<-Construct, V<-ConstructVariant
+    BeingFactory <|.. SpiritFactory : <<bind>> T<-Spirit, V<-SpiritTemplate
+    BeingFactory <|.. EmissaryFactory : <<bind>> T<-Emissary, V<-EmissaryTemplate
+    BeingFactory <|.. BeastFactory : <<bind>> T<-Beast, V<-BeastVariant
+
+    %% ==========================================
+    %% 4. ITEMS AS DATA, UPGRADEABLE & MODIFIERS
+    %% ==========================================
+    class Item {
+        <<abstract>>
+        +readonly id: string
+        +readonly kind: ItemKind
+        +readonly name: string
+        +readonly description: string
+        +readonly maxStack: number
+        +readonly runeValue: number
+        +readonly requiresResting: boolean | undefined
+    }
+
+    class ItemFactory {
+        -catalog: Map~string, ItemCatalogEntry~
+        +loadCatalog(entries: ItemCatalogEntry[]) void
+        +createItem(id: string) Item
+    }
+
+    class ItemCatalogEntry {
+        <<abstract>>
+        +id: string
+        +kind: ItemKind
+        +name: string
+        +description: string
+        +maxStack: number
+        +runeValue: number
+    }
+    class HandEquipmentCatalogEntry {
+        <<abstract>>
+        +baseUpgradeRuneCost: number
+        +trackKind: TrackKind
+    }
+    class MeleeWeaponCatalogEntry {
+        +category: MeleeWeaponCategory
+        +basePhysicalDamage: number
+        +reach: number
+        +canTwoHand: boolean
+        +twoHandedStrengthMultiplier: number
+    }
+    class RangedWeaponCatalogEntry {
+        +category: RangedWeaponCategory
+        +basePhysicalDamage: number
+        +range: number
+    }
+    class CatalystCatalogEntry {
+        +category: CatalystCategory
+    }
+    class ShieldCatalogEntry {
+        +category: ShieldCategory
+        +guardBoost: number
+    }
+    class ArmorCatalogEntry {
+        +slot: ArmorSlot
+        +poise: number
+        +weight: number
+        +damageNegation: ReadonlyMap~DamageType, number~
+        +resistance: ReadonlyMap~string, number~
+    }
+    class TalismanCatalogEntry {
+        +weight: number
+    }
+    class AmmunitionCatalogEntry {
+        +category: AmmunitionCategory
+        +baseDamage: number
+    }
+    class FlaskCatalogEntry {
+        +flaskKind: FlaskKind
+        +maxCharges: number
+        +potencyMultiplier: number
+        +baseHealAmount?: number
+        +baseFpRestoreAmount?: number
+    }
+    class ExpendableCatalogEntry {
+        +consumableKind: ExpendableKind
+        +durationTurns?: number
+        +scalingFactor?: number
+        +projectileCount?: number
+        +curesStatusNames?: string[]
+    }
+    class ReusableCatalogEntry {
+        +consumableKind: ReusableKind
+        +requiresResting: boolean
+        +maxCharges?: number
+        +containerTier?: string
+        +areaRadius?: number
+        +cooldownTurns?: number
+    }
+    class UpgradeMaterialCatalogEntry {
+        +category: UpgradeCategory
+        +tier: number
+        +isFinal: boolean
+        +trackKind?: TrackKind
+    }
+    class CraftingMaterialCatalogEntry {
+        +materialKind: CraftingMaterialKind
+        +rarityTier: number
+    }
+    class CrystalTearCatalogEntry {
+    }
+    class SpiritAshCatalogEntry {
+    }
+    class AshOfWarCatalogEntry {
+        +grantsAffinity: string
+    }
+    class KeyItemCatalogEntry {
+        +category: KeyItemCategory
+        +runeYield: number
+        +isRestored: boolean
+    }
+
+    class Modifier {
+        +name: string
+        +additive: ReadonlyMap~AttributeName, number~
+        +multiplicative: ReadonlyMap~AttributeName, number~
+        +remainingTurns?: number
+        +modify(attributes: Attributes) Attributes
+    }
+
+    class Unlockable {
+        <<interface>>
+        +unlockFor(bearer: Being) void
+    }
+    class RecipeUnlock {
+        +recipeId: string
+        +unlockFor(bearer: Being) void
+    }
+    class InfusionUnlock {
+        +affinityName: string
+        +unlockFor(bearer: Being) void
+    }
+    class StockUnlock {
+        +itemId: string
+        +unlockFor(bearer: Being) void
+    }
+
+    class Upgradeable {
+        <<interface>>
+        +progress: UpgradeProgress
+        +canAccept(material: UpgradeMaterial) boolean
+        +getRuneCost(material: UpgradeMaterial) number
+        +getRequiredQuantity(material: UpgradeMaterial) number
+        +onUpgraded(material: UpgradeMaterial) void
+    }
+
+    class UpgradeProgress {
+        +level: number
+        +maxLevel: number
+        +history: UpgradeRecord[]
+        +canAdvance() boolean
+        +advance(record: UpgradeRecord) void
+    }
+
+    class UpgradeRecord {
+        +targetLevel: number
+        +runeCost: number
+        +timestamp: number
+    }
+
+    %% --- 4.1 EQUIPMENT & HAND EQUIPMENT ---
+    class Equipment {
+        <<abstract>>
+        +weight: number
+    }
+
+    class HandEquipment {
+        <<abstract>>
+        +baseUpgradeRuneCost: number
+        +canAccept(material: UpgradeMaterial) boolean
+        +getRuneCost(material: UpgradeMaterial) number
+        +getRequiredQuantity(material: UpgradeMaterial) number
+        +onUpgraded(material: UpgradeMaterial) void
+    }
+
+    class Armor {
+        +poise: number
+        +damageNegation: Map~DamageType, number~
+        +resistance: Map~StatusEffect, number~
+    }
+
+    class Talisman {
+    }
+
+    class Ammunition {
+        +baseDamage: number
+    }
+
+    %% --- 4.2 CONSUMABLES (TEMPLATE METHOD) ---
+    class Consumable {
+        <<abstract>>
+        +use(actor: Combatant, target: Combatant) Effect[]
+        #canConsume(actor: Combatant) boolean
+        #produceEffects(actor: Combatant, target: Combatant)* Effect[]
+        #onConsumed(actor: Combatant) void
+    }
+
+    class ExpendableConsumable {
+        <<abstract>>
+        #onConsumed(actor: Combatant) void
+    }
+
+    class Bolus {
+        #produceEffects(actor: Combatant, target: Combatant) Effect[]
+    }
+
+    class Grease {
+        +durationTurns: number
+        #produceEffects(actor: Combatant, target: Combatant) Effect[]
+    }
+
+    class ThrowingKnife {
+        +scalingFactor: number
+        #produceEffects(actor: Combatant, target: Combatant) Effect[]
+    }
+
+    class CuredMeatAndLiver {
+        +durationTurns: number
+        #produceEffects(actor: Combatant, target: Combatant) Effect[]
+    }
+
+    class GlintstoneAndGravityTool {
+        +projectileCount: number
+        #produceEffects(actor: Combatant, target: Combatant) Effect[]
+    }
+
+    class ReusableConsumable {
+        <<abstract>>
+        #canConsume(actor: Combatant) boolean
+        #onConsumed(actor: Combatant) void
+    }
+
+    class Flask {
+        <<abstract>>
+        +charges: number
+        +maxCharges: number
+        +potencyMultiplier: number
+        +replenish() void
+        +canAccept(material: UpgradeMaterial) boolean
+        +getRuneCost(material: UpgradeMaterial) number
+        +getRequiredQuantity(material: UpgradeMaterial) number
+        +onUpgraded(material: UpgradeMaterial) void
+    }
+
+    class CrimsonFlask {
+        +baseHealAmount: number
+        #produceEffects(actor: Combatant, target: Combatant) Effect[]
+    }
+
+    class CeruleanFlask {
+        +baseFpRestoreAmount: number
+        #produceEffects(actor: Combatant, target: Combatant) Effect[]
+    }
+
+    class WondrousPhysickFlask {
+        #produceEffects(actor: Combatant, target: Combatant) Effect[]
+    }
+
+    class CraftableContainer {
+        <<abstract>>
+        +charges: number
+        +maxCharges: number
+    }
+
+    class ThrowingPot {
+        +containerTier: string
+        #produceEffects(actor: Combatant, target: Combatant) Effect[]
+    }
+
+    class PerfumeConsumable {
+        +areaRadius: number
+        #produceEffects(actor: Combatant, target: Combatant) Effect[]
+    }
+
+    class ReusableTool {
+        +cooldownTurns: number
+        +cost: ResourceCost
+        +baseDamage: number
+        +damageType: DamageType
+        +applications: readonly StatusApplication[]
+        +remainingCooldown: number
+        #produceEffects(actor: Combatant, target: Combatant) Effect[]
+    }
+
+    %% --- 4.3 MATERIALS ---
+    class Material {
+        <<abstract>>
+    }
+
+    class CraftingMaterial {
+        +readonly materialKind: CraftingMaterialKind
+        +rarityTier: number
+    }
+
+    class UpgradeMaterial {
+        +category: UpgradeCategory
+        +tier: number
+        +isFinal: boolean
+        +trackKind?: TrackKind
+        +enhance(target: Upgradeable, payer: Being) boolean
+    }
+
+    class CrystalTear {
+    }
+
+    %% --- 4.4 SPIRIT ASHES, ASHES OF WAR & KEY ITEMS ---
+    class SpiritAsh {
+        +materialize(factory: SpiritFactory) Spirit
+        +canAccept(material: UpgradeMaterial) boolean
+        +getRuneCost(material: UpgradeMaterial) number
+        +getRequiredQuantity(material: UpgradeMaterial) number
+        +onUpgraded(material: UpgradeMaterial) void
+    }
+
+    class AshOfWarItem {
+        +grantsAffinity: string
+    }
+
+    class KeyItem {
+        +category: KeyItemCategory
+        +runeYield: number
+        +isRestored: boolean
+    }
+
+    %% Item, Catalog, Unlockable, and Upgradeable Inheritance
+    ItemCatalogEntry <|-- HandEquipmentCatalogEntry
+    HandEquipmentCatalogEntry <|-- MeleeWeaponCatalogEntry
+    HandEquipmentCatalogEntry <|-- RangedWeaponCatalogEntry
+    HandEquipmentCatalogEntry <|-- CatalystCatalogEntry
+    HandEquipmentCatalogEntry <|-- ShieldCatalogEntry
+    ItemCatalogEntry <|-- ArmorCatalogEntry
+    ItemCatalogEntry <|-- TalismanCatalogEntry
+    ItemCatalogEntry <|-- AmmunitionCatalogEntry
+    ItemCatalogEntry <|-- FlaskCatalogEntry
+    ItemCatalogEntry <|-- ExpendableCatalogEntry
+    ItemCatalogEntry <|-- ReusableCatalogEntry
+    ItemCatalogEntry <|-- UpgradeMaterialCatalogEntry
+    ItemCatalogEntry <|-- CraftingMaterialCatalogEntry
+    ItemCatalogEntry <|-- CrystalTearCatalogEntry
+    ItemCatalogEntry <|-- SpiritAshCatalogEntry
+    ItemCatalogEntry <|-- AshOfWarCatalogEntry
+    ItemCatalogEntry <|-- KeyItemCatalogEntry
+
+    ItemCatalogEntry "1" --> "1" ItemKind : kind
+    HandEquipmentCatalogEntry "1" --> "1" TrackKind : trackKind
+    MeleeWeaponCatalogEntry "1" --> "1" MeleeWeaponCategory : category
+    MeleeWeaponCatalogEntry "1" --> "1" DamageType : damageType
+    MeleeWeaponCatalogEntry "1" *-- "1" ScalingProfile : scaling
+    MeleeWeaponCatalogEntry "1" *-- "1" ResourceCost : baseCost
+    RangedWeaponCatalogEntry "1" --> "1" RangedWeaponCategory : category
+    RangedWeaponCatalogEntry "1" --> "1" DamageType : damageType
+    RangedWeaponCatalogEntry "1" *-- "1" ScalingProfile : scaling
+    RangedWeaponCatalogEntry "1" *-- "1" ResourceCost : baseCost
+    CatalystCatalogEntry "1" --> "1" CatalystCategory : category
+    CatalystCatalogEntry "1" *-- "1" ScalingProfile : scaling
+    ShieldCatalogEntry "1" --> "1" ShieldCategory : category
+    TalismanCatalogEntry "1" *-- "1" Modifier : modifier
+    AmmunitionCatalogEntry "1" --> "1" DamageType : damageType
+    AmmunitionCatalogEntry "1" o-- "0..*" StatusApplication : applications
+    FlaskCatalogEntry "1" --> "1" FlaskKind : flaskKind
+    ExpendableCatalogEntry "1" --> "1" ExpendableKind : consumableKind
+    ExpendableCatalogEntry "1" o-- "0..*" StatusApplication : applications
+    ExpendableCatalogEntry "1" *-- "0..1" Modifier : modifier
+    ExpendableCatalogEntry "1" *-- "0..1" ResourceCost : cost
+    ReusableCatalogEntry "1" --> "1" ReusableKind : consumableKind
+    ReusableCatalogEntry "1" *-- "1" ResourceCost : cost
+    ReusableCatalogEntry "1" o-- "0..*" StatusApplication : applications
+    UpgradeMaterialCatalogEntry "0..*" --> "0..1" TrackKind : trackKind
+    CraftingMaterialCatalogEntry "1" --> "1" CraftingMaterialKind : materialKind
+    CrystalTearCatalogEntry "1" *-- "1" Modifier : modifier
+    SpiritAshCatalogEntry "1" --> "1" SpiritTemplate : template
+    SpiritAshCatalogEntry "1" *-- "1" ResourceCost : summonCost
+    AshOfWarCatalogEntry "1" *-- "1" Skill : skill
+    KeyItemCatalogEntry "1" *-- "0..1" Modifier : modifier
+    KeyItemCatalogEntry "1" --> "0..*" Unlockable : unlocks
+
+    Unlockable <|.. RecipeUnlock
+    Unlockable <|.. InfusionUnlock
+    Unlockable <|.. StockUnlock
+
+    Item <|-- Equipment
+    Equipment <|-- HandEquipment
+    HandEquipment <|-- Weapon
+    HandEquipment <|-- Shield
+    HandEquipment <|-- Catalyst
+    Equipment <|-- Armor
+    Equipment <|-- Talisman
+    Equipment <|-- Ammunition
+
+    Item <|-- Consumable
+    Consumable <|-- ExpendableConsumable
+    ExpendableConsumable <|-- Bolus
+    ExpendableConsumable <|-- Grease
+    ExpendableConsumable <|-- ThrowingKnife
+    ExpendableConsumable <|-- CuredMeatAndLiver
+    ExpendableConsumable <|-- GlintstoneAndGravityTool
+
+    Consumable <|-- ReusableConsumable
+    ReusableConsumable <|-- Flask
+    Flask <|-- CrimsonFlask
+    Flask <|-- CeruleanFlask
+    Flask <|-- WondrousPhysickFlask
+    ReusableConsumable <|-- CraftableContainer
+    CraftableContainer <|-- ThrowingPot
+    CraftableContainer <|-- PerfumeConsumable
+    ReusableConsumable <|-- ReusableTool
+
+    Item <|-- Material
+    Material <|-- CraftingMaterial
+    Material <|-- UpgradeMaterial
+    Material <|-- CrystalTear
+
+    Item <|-- SpiritAsh
+    Item <|-- AshOfWarItem
+    Item <|-- KeyItem
+
+    Upgradeable <|.. HandEquipment
+    Upgradeable <|.. Flask
+    Upgradeable <|.. SpiritAsh
+
+    HandEquipment "1" *-- "1" UpgradeProgress : progress
+    Flask "1" *-- "1" UpgradeProgress : progress
+    SpiritAsh "1" *-- "1" UpgradeProgress : progress
+    UpgradeProgress "1" *-- "0..*" UpgradeRecord : history
+    UpgradeRecord "1" --> "1" UpgradeMaterial : material
+    UpgradeRecord "1" --> "1" Being : payer
+    UpgradeMaterial ..> Upgradeable : enhances
+    UpgradeMaterial ..> UpgradeRecord : creates
+
+    %% Loadout, Costs, and Modifiers Relationships
+    Loadout "1" o-- "0..2" HandEquipment : hands
+    Loadout "1" o-- "0..4" Armor : armor
+    Loadout "1" o-- "0..4" Talisman : talismans
+    Loadout "1" o-- "0..2" Ammunition : ammunition
+    Loadout "1" o-- "0..*" Spell : memorizedSpells
+
+    Talisman "1" *-- "1" Modifier : modifier
+    CrystalTear "1" *-- "1" Modifier : modifier
+    CuredMeatAndLiver "1" *-- "1" Modifier : modifier
+    KeyItem "1" *-- "0..1" Modifier : modifier
+    KeyItem "1" --> "0..*" Unlockable : unlocks
+    WondrousPhysickFlask "1" o-- "0..2" CrystalTear : mixes
+    AshOfWarItem "1" o-- "1" Skill : contains
+    SpiritAsh "1" --> "1" SpiritTemplate : template
+    SpiritAsh "1" *-- "1" ResourceCost : summonCost
+    SpiritAsh ..> Spirit : materializes
+    SpiritAsh ..> SpiritFactory : uses
+    GlintstoneAndGravityTool "1" *-- "1" ResourceCost : cost
+    CraftableContainer "1" *-- "1" ResourceCost : cost
+    ReusableTool "1" *-- "1" ResourceCost : cost
+    ItemFactory ..> ItemCatalogEntry : reads
+    ItemFactory ..> Item : creates
+    ItemFactory ..> StatusEffectRegistry : resolves effects
+
+    %% ==========================================
+    %% 5. WEAPONS, SCALING PROFILE, FORGE TRACK & DECORATOR
+    %% ==========================================
+    class DamageSource {
+        <<interface>>
+        +calculateDamage(stats: Attributes) DamagePacket
+        +readonly cost: ResourceCost
+    }
+
+    class ForgeTrack {
+        <<interface>>
+        +kind: TrackKind
+        +maxLevel: number
+        +isInfusable() boolean
+        +canAccept(material: UpgradeMaterial, currentLevel: number) boolean
+        +getRequiredStoneQuantity(currentLevel: number) number
+        +calculateRuneCost(targetLevel: number, baseCost: number) number
+    }
+
+    class StandardForgeTrack {
+        +kind: TrackKind
+        +maxLevel: number
+        +isInfusable() boolean
+        +canAccept(material: UpgradeMaterial, currentLevel: number) boolean
+        +getRequiredStoneQuantity(currentLevel: number) number
+        +calculateRuneCost(targetLevel: number, baseCost: number) number
+    }
+
+    class SomberForgeTrack {
+        +kind: TrackKind
+        +maxLevel: number
+        +isInfusable() boolean
+        +canAccept(material: UpgradeMaterial, currentLevel: number) boolean
+        +getRequiredStoneQuantity(currentLevel: number) number
+        +calculateRuneCost(targetLevel: number, baseCost: number) number
+    }
+
+    class ScalingProfile {
+        +grades: ReadonlyMap~AttributeName, Grade~
+        +calculateBonus(baseDamage: number, stats: Attributes) number
+    }
+
+    class Weapon {
+        <<abstract>>
+        #readonly basePhysicalDamage: number
+        +changeUpgradeState(state: WeaponUpgradeState) void
+        +calculateDamage(stats: Attributes) DamagePacket
+        +readonly cost: ResourceCost
+        +onUpgraded(material: UpgradeMaterial) void
+    }
+
+    class WeaponUpgradeState {
+        <<interface>>
+        +stamp(packet: DamagePacket) DamagePacket
+        +onUpgrade(weapon: Weapon, material: UpgradeMaterial) void
+    }
+
+    class MortalForgedState {
+        +stamp(packet: DamagePacket) DamagePacket
+        +onUpgrade(weapon: Weapon, material: UpgradeMaterial) void
+    }
+
+    class GodSlayingState {
+        +stamp(packet: DamagePacket) DamagePacket
+        +onUpgrade(weapon: Weapon, material: UpgradeMaterial) void
+    }
+
+    class MeleeWeapon {
+        +reach: number
+        +canTwoHand: boolean
+        +twoHandedStrengthMultiplier: number
+        +getEffectiveStrength(baseStrength: number, isTwoHanding: boolean) number
+    }
+
+    class RangedWeapon {
+        +range: number
+    }
+
+    class Catalyst {
+    }
+
+    class Shield {
+        +guardBoost: number
+    }
+
+    class WeaponDecorator {
+        <<abstract>>
+        +calculateDamage(stats: Attributes)* DamagePacket
+        +readonly cost: ResourceCost
+    }
+
+    class BloodAffinityDecorator {
+        -arcaneScaling: number
+        +calculateDamage(stats: Attributes) DamagePacket
+    }
+
+    class FireGreaseDecorator {
+        +calculateDamage(stats: Attributes) DamagePacket
+    }
+
+    class Skill {
+        +name: string
+        +damageMultiplier: number
+    }
+
+    class Spell {
+        <<abstract>>
+        +name: string
+        +motionValue: number
+        +slotsRequired: number
+    }
+
+    class Sorcery {
+        +school: string
+    }
+
+    class Incantation {
+        +tradition: string
+    }
+
+    HandEquipment "0..*" o-- "1" ForgeTrack : track
+    ForgeTrack <|.. StandardForgeTrack
+    ForgeTrack <|.. SomberForgeTrack
+    DamageSource <|.. Weapon
+    Weapon "1" *-- "1" ResourceCost : baseCost
+    Weapon "1" *-- "1" ScalingProfile : scaling
+    Weapon "1" *-- "1" WeaponUpgradeState : upgradeState
+    Catalyst "1" *-- "1" ScalingProfile : scaling
+    WeaponUpgradeState <|.. MortalForgedState
+    WeaponUpgradeState <|.. GodSlayingState
+    MortalForgedState ..> UpgradeMaterial : transitions on
+    Weapon <|-- MeleeWeapon
+    Weapon <|-- RangedWeapon
+    DamageSource <|.. WeaponDecorator
+    WeaponDecorator "1" o-- "1" DamageSource : wraps
+    WeaponDecorator <|-- BloodAffinityDecorator
+    WeaponDecorator <|-- FireGreaseDecorator
+    Weapon "1" o-- "0..1" Skill : equips
+    Skill "1" *-- "1" ResourceCost : cost
+    Spell "1" *-- "1" ResourceCost : cost
+    Spell <|-- Sorcery
+    Spell <|-- Incantation
+
+    %% ==========================================
+    %% 6. STATUS EFFECTS, REGISTRY & STATUS APPLICATION
+    %% ==========================================
+    class StatusEffectRegistry {
+        +readonly effects: Map~string, StatusEffect~
+        +register(effect: StatusEffect) void
+        +get(name: string) StatusEffect
+    }
+
+    class StatusApplication {
+        +buildup: number
+    }
+
+    class StatusEffect {
+        <<abstract>>
+        +name: string
+        +buildupThreshold: number
+        +defaultDuration: number
+        +canAffect(target: Being) boolean
+        +onProc(target: Being)* void
+        +onTick(target: Being) void
+    }
+
+    class Hemorrhage {
+        +percentMaxHpDamage: number
+        +onProc(target: Being) void
+    }
+
+    class Frostbite {
+        +percentMaxHpDamage: number
+        +defenseReduction: number
+        +onProc(target: Being) void
+    }
+
+    class Poison {
+        +damagePerTurn: number
+        +onProc(target: Being) void
+        +onTick(target: Being) void
+    }
+
+    class ScarletRot {
+        +percentDamagePerTurn: number
+        +onProc(target: Being) void
+        +onTick(target: Being) void
+    }
+
+    class DestinedDeath {
+        +maxHpReduction: number
+        +percentDamagePerTurn: number
+        +minHpFloor: number
+        +onProc(target: Being) void
+        +onTick(target: Being) void
+    }
+
+    class Madness {
+        +fpDrain: number
+        +staggerTurns: number
+        +canAffect(target: Being) boolean
+        +onProc(target: Being) void
+    }
+
+    class Sleep {
+        +sleepTurns: number
+        +onProc(target: Being) void
+        +onTick(target: Being) void
+    }
+
+    class DeathBlight {
+        +canAffect(target: Being) boolean
+        +onProc(target: Being) void
+    }
+
+    StatusEffectRegistry "1" o-- "0..*" StatusEffect : shares
+    StatusApplication "1" --> "1" StatusEffect : effect
+
+    StatusEffect <|-- Hemorrhage
+    StatusEffect <|-- Frostbite
+    StatusEffect <|-- Poison
+    StatusEffect <|-- ScarletRot
+    StatusEffect <|-- DestinedDeath
+    StatusEffect <|-- Madness
+    StatusEffect <|-- Sleep
+    StatusEffect <|-- DeathBlight
+
+    DamageSource "1" o-- "0..*" StatusApplication : applications
+    Spell "1" o-- "0..*" StatusApplication : applications
+    Skill "1" o-- "0..*" StatusApplication : applications
+    Ammunition "1" o-- "0..*" StatusApplication : applications
+    ExpendableConsumable "1" o-- "0..*" StatusApplication : applications
+    CraftableContainer "1" o-- "0..*" StatusApplication : applications
+    Grease "1" *-- "0..1" StatusApplication : grantsStatus
+    BloodAffinityDecorator "1" *-- "1" StatusApplication : grants
+    Bolus "0..*" --> "1..*" StatusEffect : cures
+
+    %% ==========================================
+    %% 7. STRATEGY & COMPOSITE STRATEGY PATTERN
+    %% ==========================================
+    class CombatStrategy {
+        <<interface>>
+        +selectAction(actor: Combatant, target: Combatant) CombatCommand
+    }
+
+    class RandomGenerator {
+        <<interface>>
+        +next() number
+    }
+
+    class SeededRandomGenerator {
+        +seed: number
+        +next() number
+    }
+
+    class WeightedOption {
+        +weight: number
+        +applies(actor: Combatant, target: Combatant) boolean
+    }
+
+    class CompositeStrategy {
+        +selectAction(actor: Combatant, target: Combatant) CombatCommand
+    }
+
+    class MeleeStrategy {
+        <<abstract>>
+        #getArmedWeapon(actor: Combatant) Weapon
+    }
+    class LightAttackStrategy {
+        +selectAction(actor: Combatant, target: Combatant) CombatCommand
+    }
+    class HeavyAttackStrategy {
+        +selectAction(actor: Combatant, target: Combatant) CombatCommand
+    }
+    class WeaponArtStrategy {
+        +selectAction(actor: Combatant, target: Combatant) CombatCommand
+    }
+
+    class RangedStrategy {
+        +selectAction(actor: Combatant, target: Combatant) CombatCommand
+    }
+
+    class MagicStrategy {
+        <<abstract>>
+        #getCatalyst(actor: Combatant) Catalyst
+    }
+    class SorceryStrategy {
+        +selectAction(actor: Combatant, target: Combatant) CombatCommand
+    }
+    class IncantationStrategy {
+        +selectAction(actor: Combatant, target: Combatant) CombatCommand
+    }
+
+    class BreathStrategy {
+        +selectAction(actor: Combatant, target: Combatant) CombatCommand
+    }
+    class SummonStrategy {
+        +spiritBellRequired: boolean
+        +selectAction(actor: Combatant, target: Combatant) CombatCommand
+    }
+
+    Being "1" o-- "1" CombatStrategy : combatStrategy
+    CombatStrategy <|.. CompositeStrategy
+    CompositeStrategy "1" *-- "1..*" WeightedOption : options
+    CompositeStrategy "1" --> "1" RandomGenerator : rng
+    WeightedOption "1" --> "1" CombatStrategy : strategy
+    RandomGenerator <|.. SeededRandomGenerator
+
+    CombatStrategy <|.. MeleeStrategy
+    MeleeStrategy <|-- LightAttackStrategy
+    MeleeStrategy <|-- HeavyAttackStrategy
+    MeleeStrategy <|-- WeaponArtStrategy
+
+    CombatStrategy <|.. RangedStrategy
+
+    CombatStrategy <|.. MagicStrategy
+    MagicStrategy <|-- SorceryStrategy
+    MagicStrategy <|-- IncantationStrategy
+
+    CombatStrategy <|.. BreathStrategy
+    CombatStrategy <|.. SummonStrategy
+
+    %% ==========================================
+    %% 8. COMMAND PATTERN & ACTION RESULT / EFFECTS
+    %% ==========================================
+    class CombatCommand {
+        <<interface>>
+        +execute(actor: Combatant, target: Combatant) ActionResult
+    }
+
+    class ActionResult {
+        +effects: readonly Effect[]
+        +cost: ResourceCost
+    }
+
+    class ResourceCost {
+        +stamina: number
+        +fp: number
+    }
+
+    class Effect {
+        <<interface>>
+        +apply(actor: Combatant, target: Combatant) void
+    }
+
+    class DamageEffect {
+        +apply(actor: Combatant, target: Combatant) void
+    }
+
+    class HealEffect {
+        +hpAmount: number
+        +fpAmount: number
+        +apply(actor: Combatant, target: Combatant) void
+    }
+
+    class SummonEffect {
+        +apply(actor: Combatant, target: Combatant) void
+    }
+
+    class WeaponAttackCommand {
+        -motionValue: number
+        -staminaMultiplier: number
+        -speedMultiplier: number
+        -chargeMultiplier: number
+        -poiseDamage: number
+        +execute(actor: Combatant, target: Combatant) ActionResult
+    }
+
+    class RangedAttackCommand {
+        -headshotMultiplier: number
+        -aimPrecision: number
+        +execute(actor: Combatant, target: Combatant) ActionResult
+    }
+
+    class AshOfWarCommand {
+        +execute(actor: Combatant, target: Combatant) ActionResult
+    }
+
+    class CastSorceryCommand {
+        +execute(actor: Combatant, target: Combatant) ActionResult
+    }
+
+    class CastIncantationCommand {
+        +execute(actor: Combatant, target: Combatant) ActionResult
+    }
+
+    class BreathAttackCommand {
+        -areaRadius: number
+        -baseDamage: number
+        +execute(actor: Combatant, target: Combatant) ActionResult
+    }
+
+    class SummonSpiritCommand {
+        +execute(actor: Combatant, target: Combatant) ActionResult
+    }
+
+    class UseConsumableCommand {
+        +execute(actor: Combatant, target: Combatant) ActionResult
+    }
+
+    ActionResult "1" *-- "1" ResourceCost : cost
+    ActionResult "1" *-- "0..*" Effect : effects
+    Effect <|.. DamageEffect
+    Effect <|.. HealEffect
+    Effect <|.. SummonEffect
+    DamageEffect "1" --> "1" DamagePacket : packet
+    SummonEffect "1" --> "1" SpiritAsh : spiritAsh
+    SummonEffect "1" --> "1" SpiritFactory : factory
+
+    CombatCommand <|.. WeaponAttackCommand
+    CombatCommand <|.. RangedAttackCommand
+    CombatCommand <|.. AshOfWarCommand
+    CombatCommand <|.. CastSorceryCommand
+    CombatCommand <|.. CastIncantationCommand
+    CombatCommand <|.. BreathAttackCommand
+    CombatCommand <|.. SummonSpiritCommand
+    CombatCommand <|.. UseConsumableCommand
+
+    WeaponAttackCommand "1" --> "1" DamageSource : reads
+    RangedAttackCommand "1" --> "1" RangedWeapon : fires
+    RangedAttackCommand "1" --> "1" Ammunition : consumes
+    AshOfWarCommand "1" --> "1" Skill : executes
+    AshOfWarCommand "1" --> "1" DamageSource : amplifies
+    CastSorceryCommand "1" --> "1" Sorcery : casts
+    CastSorceryCommand "1" --> "1" Catalyst : channels
+    CastIncantationCommand "1" --> "1" Incantation : casts
+    CastIncantationCommand "1" --> "1" Catalyst : channels
+    BreathAttackCommand "1" --> "1" DamageType : element
+    BreathAttackCommand "1" o-- "0..*" StatusApplication : applications
+    SummonSpiritCommand "1" --> "1" SpiritAsh : invokes
+    UseConsumableCommand "1" --> "1" Consumable : uses
+    SummonStrategy "1" --> "1" SpiritAsh : selects
+    CombatStrategy ..> CombatCommand : creates
+    CombatCommand ..> ActionResult : produces
+
+    %% ==========================================
+    %% 9. STATE PATTERN (BEING STATE & POISE)
+    %% ==========================================
+    class BeingState {
+        <<interface>>
+        +canAct() boolean
+        +handlePhase(being: Being) BeingState
+    }
+    class NormalState {
+        +defenseMultiplier: number
+        +canAct() boolean
+        +handlePhase(being: Being) BeingState
+    }
+    class StaggeredState {
+        +remainingTurns: number
+        +canAct() boolean
+        +handlePhase(being: Being) BeingState
+    }
+    class FallenState {
+        +revivesAfterTurns: number
+        +deathCause: string
+        +canAct() boolean
+        +handlePhase(being: Being) BeingState
+    }
+
+    Being "1" *-- "1" BeingState : state
+    BeingState <|.. NormalState
+    BeingState <|.. StaggeredState
+    BeingState <|.. FallenState
+
+    %% ==========================================
+    %% 10. WORLD, AGE & UNION (ROOT SINGLETON)
+    %% ==========================================
+    class World {
+        <<singleton>>
+        +readonly instance: World$
+        -readonly regionEntries: Region[]
+        +readonly regions: readonly Region[]
+        +currentAge: Age | undefined
+        -World()
+        +registerRegion(region: Region) void
+        +proclaimNewAge(age: Age) void
+    }
+
+    class Age {
+        +readonly name: string
+        +orderTitle: string
+        +readonly sovereign: Being
+        +readonly capital: Region
+        +readonly union: Union | undefined
+        +readonly patronGod: OuterGod | undefined
+    }
+
+    class Union {
+        +readonly vowTitle: string
+        +readonly sovereign: Being
+        +readonly consort: Being
+    }
+
+    class Region {
+        +readonly name: string
+        +biome: string
+        +readonly dangerTier: number
+        +readonly majorStructure: MajorStructure
+        +mainStructure: MajorStructure
+        +shardbearer: Demigod | undefined
+        +isSealedByThorns: boolean
+    }
+
+    class MajorStructure {
+        +readonly name: string
+        +structureType: string
+        +isLegacyDungeon: boolean
+        +readonly region: Region | undefined
+    }
+
+    World "1" --> "0..1" Age : currentAge
+    World "1" --> "0..*" Region : regions
+    Age "1" --> "1" Being : sovereign
+    Age "1" --> "1" Region : capital
+    Age "1" --> "0..1" Union : union
+    Age "1" --> "0..1" OuterGod : patronGod
+    Union "1" --> "1" Being : sovereign
+    Union "1" --> "1" Being : consort
+    Region "0..1" --> "1" MajorStructure : majorStructure
+    Region "1" --> "0..1" Demigod : shardbearer
+
+    %% ==========================================
+    %% 11. OBSERVER PATTERN & TYPED EVENTS
+    %% ==========================================
+    class BeingObserver {
+        <<interface>>
+        +update(subject: Combatant, event: BeingEvent) void
+    }
+
+    class BeingEvent {
+        <<abstract>>
+        +readonly timestamp: number
+    }
+    class DamagedEvent {
+        +readonly packet: DamagePacket
+    }
+    class FallenEvent {
+        +readonly cause: string
+    }
+    class StateChangedEvent {
+        +readonly from: BeingState
+        +readonly to: BeingState
+    }
+    class PoiseBrokenEvent {
+    }
+
+    BeingEvent <|-- DamagedEvent
+    BeingEvent <|-- FallenEvent
+    BeingEvent <|-- StateChangedEvent
+    BeingEvent <|-- PoiseBrokenEvent
+    Being ..> BeingEvent : emits
+
+    Being "1" o-- "0..*" BeingObserver : observers
+    BeingObserver <|.. OuterGod
+    BeingObserver <|.. Emissary
+
+    OuterGod "0..*" --> "0..*" Being : observedEmpyreans
+    Demigod "0..*" --> "0..2" Being : descends from
+    Emissary "0..*" --> "1" OuterGod : serves
+    Construct "0..*" --> "0..1" Being : created by
+    Spirit "0..*" --> "0..1" Being : remnant of
+
+    %% ==========================================
+    %% 12. VALUE OBJECTS & ENUMERATIONS
+    %% ==========================================
+    class DamagePacket {
+        +readonly damages: ReadonlyMap~DamageType, number~
+        +readonly statusApplications: readonly StatusApplication[]
+        +readonly poiseDamage: number
+        +readonly godSlaying: boolean
+        +totalDamage: number
+        +withGodSlaying() DamagePacket
+    }
+
+    class ItemKind {
+        <<enumeration>>
+        MELEE_WEAPON
+        RANGED_WEAPON
+        CATALYST
+        SHIELD
+        ARMOR
+        TALISMAN
+        AMMUNITION
+        FLASK
+        EXPENDABLE_CONSUMABLE
+        REUSABLE_CONSUMABLE
+        UPGRADE_MATERIAL
+        CRAFTING_MATERIAL
+        CRYSTAL_TEAR
+        SPIRIT_ASH
+        ASH_OF_WAR
+        KEY_ITEM
+    }
+
+    class TrackKind {
+        <<enumeration>>
+        STANDARD
+        SOMBER
+    }
+
+    class CraftingMaterialKind {
+        <<enumeration>>
+        FLORA
+        FAUNA
+        MINERAL_REMNANT
+    }
+
+    class FlaskKind {
+        <<enumeration>>
+        CRIMSON_FLASK
+        CERULEAN_FLASK
+        WONDROUS_PHYSICK
+    }
+
+    class ExpendableKind {
+        <<enumeration>>
+        BOLUS
+        GREASE
+        THROWING_KNIFE
+        CURED_MEAT
+        GLINTSTONE_TOOL
+    }
+
+    class ReusableKind {
+        <<enumeration>>
+        THROWING_POT
+        PERFUME
+        REUSABLE_TOOL
+    }
+
+    class AttributeName {
+        <<enumeration>>
+        VIGOR
+        MIND
+        ENDURANCE
+        STRENGTH
+        DEXTERITY
+        INTELLIGENCE
+        FAITH
+        ARCANE
+    }
+
+    class Grade {
+        <<enumeration>>
+        S
+        A
+        B
+        C
+        D
+        E
+    }
+
+    class DamageType {
+        <<enumeration>>
+        STANDARD
+        STRIKE
+        SLASH
+        PIERCE
+        MAGIC
+        FIRE
+        LIGHTNING
+        HOLY
+    }
+
+    class ArmorSlot {
+        <<enumeration>>
+        HEAD
+        CHEST
+        ARMS
+        LEGS
+    }
+
+    class AmmunitionCategory {
+        <<enumeration>>
+        ARROW
+        GREATARROW
+        BOLT
+        GREATBOLT
+    }
+
+    class UpgradeCategory {
+        <<enumeration>>
+        SMITHING_STONE
+        GLOVEWORT
+        SACRED_BLESSING
+    }
+
+    class KeyItemCategory {
+        <<enumeration>>
+        GREAT_RUNE
+        REMEMBRANCE
+        COOKBOOK
+        WHETBLADE
+        BELL_BEARING
+        ACCESS_INFO
+    }
+
+    class DivinityVariant {
+        <<enumeration>>
+        OUTER_GOD
+        DEMIGOD
+    }
+
+    class MortalVariant {
+        <<enumeration>>
+        HUMAN
+        GIANT
+        DEMI_HUMAN
+        OMEN
+        MISBEGOTTEN
+    }
+
+    class DragonVariant {
+        <<enumeration>>
+        ANCIENT_DRAGON
+        DRAGONKIN
+    }
+
+    class UndeadVariant {
+        <<enumeration>>
+        SKELETON
+        DEATH_BIRD
+    }
+
+    class ConstructVariant {
+        <<enumeration>>
+        ALBINAURIC
+        GOLEM
+        PUPPET
+    }
+
+    class BeastVariant {
+        <<enumeration>>
+        WILDLIFE
+        DIVINE_BEAST
+    }
+
+    class MeleeWeaponCategory {
+        <<enumeration>>
+        DAGGER
+        STRAIGHT_SWORD
+        GREATSWORD
+        COLOSSAL_SWORD
+        LIGHT_GREATSWORD
+        THRUSTING_SWORD
+        HEAVY_THRUSTING_SWORD
+        CURVED_SWORD
+        CURVED_GREATSWORD
+        BACKHAND_BLADE
+        KATANA
+        GREAT_KATANA
+        TWINBLADE
+        AXE
+        GREATAXE
+        HAMMER
+        FLAIL
+        GREAT_HAMMER
+        COLOSSAL_WEAPON
+        SPEAR
+        GREAT_SPEAR
+        HALBERD
+        REAPER
+        WHIP
+        FIST
+        HAND_TO_HAND
+        CLAW
+        BEAST_CLAW
+        THROWING_BLADE
+        PERFUME_BOTTLE
+        TORCH
+    }
+
+    class RangedWeaponCategory {
+        <<enumeration>>
+        LIGHT_BOW
+        BOW
+        GREATBOW
+        CROSSBOW
+        BALLISTA
+    }
+
+    class CatalystCategory {
+        <<enumeration>>
+        GLINTSTONE_STAFF
+        SACRED_SEAL
+    }
+
+    class ShieldCategory {
+        <<enumeration>>
+        SMALL_SHIELD
+        MEDIUM_SHIELD
+        GREATSHIELD
+        THRUSTING_SHIELD
+    }
+
+    Vitals ..> DamagePacket : receives
+    Vitals ..> Loadout : reads poise
+    Vitals ..> ResourceCost : spendCost
+    Divinity ..> DamagePacket : receives
+    DamageSource ..> DamagePacket : produces
+    DamageSource ..> Attributes : reads
+    DamageSource ..> ResourceCost : returns
+    ScalingProfile "1" --> "1..*" AttributeName : maps
+    ScalingProfile "1" --> "1..*" Grade : assigns
+    ForgeTrack "1" --> "1" TrackKind : kind
+    UpgradeMaterial "0..*" --> "0..1" TrackKind : trackKind
+    CraftingMaterial "1" --> "1" CraftingMaterialKind : kind
+    MeleeWeapon "1" --> "1" MeleeWeaponCategory : category
+    RangedWeapon "1" --> "1" RangedWeaponCategory : category
+    Catalyst "1" --> "1" CatalystCategory : category
+    Shield "1" --> "1" ShieldCategory : category
+    Armor "1" --> "1" ArmorSlot : slot
+    Ammunition "1" --> "1" AmmunitionCategory : category
+    Weapon "1" --> "1" DamageType : physicalType
+    Ammunition "1" --> "1" DamageType : damageType
+    Spell "1" --> "1" DamageType : damageType
+    Dragon "1" --> "1" DamageType : element
+    DivineBeast "1" --> "1" DamageType : tempestElement
+    FireGreaseDecorator "1" --> "1" DamageType : addedElement
+    DamagePacket "1" --> "1..*" DamageType : damages
+    DamagePacket "1" --> "0..*" StatusApplication : statusApplications
