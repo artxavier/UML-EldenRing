@@ -1,0 +1,8 @@
+export enum KeyItemCategory {
+  GREAT_RUNE,
+  REMEMBRANCE,
+  COOKBOOK,
+  WHETBLADE,
+  BELL_BEARING,
+  ACCESS_INFO,
+}

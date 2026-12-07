@@ -1,0 +1,5 @@
+export enum FlaskKind {
+  CRIMSON_FLASK,
+  CERULEAN_FLASK,
+  WONDROUS_PHYSICK,
+}

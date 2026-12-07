@@ -1,0 +1,6 @@
+export enum ShieldCategory {
+  SMALL_SHIELD,
+  MEDIUM_SHIELD,
+  GREATSHIELD,
+  THRUSTING_SHIELD,
+}
