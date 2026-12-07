@@ -1,0 +1,26 @@
+{
+  "name": "@ecot12a/eldenring",
+  "version": "1.0.0",
+  "description": "TypeScript simulation of Elden Ring systems and combat using object-oriented design patterns.",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "start": "npm run build && node dist/main.js",
+    "cinema": "npm run build && node scripts/cinema-server.mjs",
+    "uml": "node scripts/uml-builder.mjs"
+  },
+  "keywords": [],
+  "author": "Arthur Xavier",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "prompt-sync": "^4.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@types/prompt-sync": "^4.2.3",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
+  }
+}

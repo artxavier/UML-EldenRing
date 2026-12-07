@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>UML Elden Ring Viewer</title>
+    <style>
+      html,
+      body,
+      #container {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #1e1e1e;
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+      }
+      #container svg {
+        width: 100% !important;
+        height: 100% !important;
+        max-width: none !important;
+      }
+      #search-bar {
+        position: fixed;
+        top: 14px;
+        left: 14px;
+        z-index: 9999;
+        display: none;
+        align-items: center;
+        gap: 6px;
+        background: #252526;
+        border: 1px solid #454545;
+        border-radius: 6px;
+        padding: 6px 10px;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+        color: #cccccc;
+        font-size: 13px;
+      }
+      #search-bar.open {
+        display: flex;
+      }
+      #search-input {
+        background: #3c3c3c;
+        border: 1px solid #555555;
+        border-radius: 4px;
+        color: #ffffff;
+        padding: 4px 8px;
+        font-size: 13px;
+        outline: none;
+        width: 220px;
+      }
+      #search-input:focus {
+        border-color: #007fd4;
+      }
+      #search-bar button {
+        background: #333333;
+        border: 1px solid #555555;
+        border-radius: 4px;
+        color: #cccccc;
+        cursor: pointer;
+        padding: 3px 8px;
+        font-size: 12px;
+      }
+      #search-bar button:hover {
+        background: #444444;
+      }
+      #search-count {
+        min-width: 48px;
+        text-align: center;
+        color: #9cdcfe;
+      }
+      .uml-match-highlight {
+        outline: 3px solid #f59e0b;
+        outline-offset: 4px;
+      }
+      .uml-match-active {
+        outline: 4px solid #38bdf8;
+        outline-offset: 6px;
+      }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/svg-pan-zoom@3.6.1/dist/svg-pan-zoom.min.js"></script>
+  </head>
+  <body>
+    <div id="search-bar">
+      <input
+        id="search-input"
+        type="text"
+        placeholder="Search class, attribute, or method..."
+      />
+      <span id="search-count">0/0</span>
+      <button id="prev-btn" title="Previous (Shift+Enter)">▲</button>
+      <button id="next-btn" title="Next (Enter)">▼</button>
+      <button id="close-btn" title="Close (Esc)">✕</button>
+    </div>
+
+    <div id="container">__SVG__</div>
+
+    <script>
+      const svgEl = document.querySelector("#container svg");
+      const panZoom = svgPanZoom(svgEl, {
+        zoomEnabled: true,
+        panEnabled: false,
+        controlIconsEnabled: true,
+        fit: true,
+        center: true,
+        minZoom: 0.1,
+        maxZoom: 100,
+      });
+
+      // --- Right-button drag ---
+      let isRightDragging = false;
+      let lastX = 0;
+      let lastY = 0;
+
+      document.addEventListener("contextmenu", (e) => e.preventDefault());
+
+      document.addEventListener("mousedown", (e) => {
+        if (e.button === 2) {
+          isRightDragging = true;
+          lastX = e.clientX;
+          lastY = e.clientY;
+          document.body.style.cursor = "grabbing";
+        }
+      });
+
+      document.addEventListener("mousemove", (e) => {
+        if (!isRightDragging) return;
+        panZoom.panBy({ x: e.clientX - lastX, y: e.clientY - lastY });
+        lastX = e.clientX;
+        lastY = e.clientY;
+      });
+
+      const stopDrag = () => {
+        isRightDragging = false;
+        document.body.style.cursor = "default";
+      };
+
+      document.addEventListener("mouseup", (e) => {
+        if (e.button === 2) stopDrag();
+      });
+      document.addEventListener("mouseleave", stopDrag);
+
+      // --- Search (Ctrl + F) with automatic focus ---
+      const searchBar = document.getElementById("search-bar");
+      const searchInput = document.getElementById("search-input");
+      const searchCount = document.getElementById("search-count");
+      let matches = [];
+      let currentIndex = -1;
+
+      function clearHighlights() {
+        svgEl
+          .querySelectorAll(".uml-match-highlight, .uml-match-active")
+          .forEach((el) => {
+            el.classList.remove("uml-match-highlight", "uml-match-active");
+          });
+      }
+
+      function focusMatch(index) {
+        if (matches.length === 0) return;
+
+        matches.forEach((m) => m.target.classList.remove("uml-match-active"));
+        currentIndex = (index + matches.length) % matches.length;
+
+        const active = matches[currentIndex].target;
+        active.classList.add("uml-match-active");
+        searchCount.textContent = `${currentIndex + 1}/${matches.length}`;
+
+        const rect = active.getBoundingClientRect();
+        if (rect.width === 0 && rect.height === 0) return;
+
+        const elCenterX = rect.left + rect.width / 2;
+        const elCenterY = rect.top + rect.height / 2;
+        const screenCenterX = window.innerWidth / 2;
+        const screenCenterY = window.innerHeight / 2;
+
+        // Ensure readable zoom when the view is too far away.
+        const targetZoom = Math.max(panZoom.getZoom(), 2.2);
+        panZoom.zoomAtPoint(targetZoom, { x: elCenterX, y: elCenterY });
+        panZoom.panBy({
+          x: screenCenterX - elCenterX,
+          y: screenCenterY - elCenterY,
+        });
+      }
+
+      function runSearch(query) {
+        clearHighlights();
+        matches = [];
+        currentIndex = -1;
+
+        const term = query.trim().toLowerCase();
+        if (!term) {
+          searchCount.textContent = "0/0";
+          return;
+        }
+
+        const seenTargets = new Set();
+        const textNodes = svgEl.querySelectorAll(
+          "text, tspan, foreignObject div, foreignObject span",
+        );
+
+        textNodes.forEach((node) => {
+          const content = (node.textContent || "").trim().toLowerCase();
+          if (!content || !content.includes(term)) return;
+
+          // Use the class/note group when available; otherwise use the text node.
+          const container =
+            node.closest("g.classGroup, g.node, g.cluster") || node;
+          if (seenTargets.has(container)) return;
+
+          seenTargets.add(container);
+          container.classList.add("uml-match-highlight");
+          matches.push({ target: container });
+        });
+
+        if (matches.length > 0) {
+          focusMatch(0);
+        } else {
+          searchCount.textContent = "0/0";
+        }
+      }
+
+      function openSearch() {
+        searchBar.classList.add("open");
+        searchInput.focus();
+        searchInput.select();
+      }
+
+      function closeSearch() {
+        searchBar.classList.remove("open");
+        clearHighlights();
+        matches = [];
+        currentIndex = -1;
+      }
+
+      document.addEventListener("keydown", (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
+          e.preventDefault();
+          openSearch();
+        } else if (e.key === "Escape" && searchBar.classList.contains("open")) {
+          closeSearch();
+        }
+      });
+
+      searchInput.addEventListener("input", (e) => runSearch(e.target.value));
+      searchInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          focusMatch(e.shiftKey ? currentIndex - 1 : currentIndex + 1);
+        }
+      });
+
+      document
+        .getElementById("prev-btn")
+        .addEventListener("click", () => focusMatch(currentIndex - 1));
+      document
+        .getElementById("next-btn")
+        .addEventListener("click", () => focusMatch(currentIndex + 1));
+      document
+        .getElementById("close-btn")
+        .addEventListener("click", closeSearch);
+    </script>
+  </body>
+</html>

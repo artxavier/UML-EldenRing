@@ -1,0 +1,3157 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#07080c" />
+    <title>ELDEN RING — Lands Between Runtime Engine</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg-void: #06070b;
+        --bg-surface: rgba(13, 16, 23, 0.88);
+        --bg-surface-elevated: rgba(19, 23, 33, 0.94);
+        --bg-inset: rgba(7, 9, 13, 0.85);
+        --border-gold-dim: rgba(197, 158, 84, 0.22);
+        --border-gold: rgba(212, 175, 99, 0.48);
+        --border-gold-bright: #e7cc8e;
+        --gold-primary: #d4af63;
+        --gold-bright: #f2dc9f;
+        --gold-muted: #937a47;
+        --text-primary: #ece7dc;
+        --text-secondary: #a2a9b6;
+        --text-muted: #6c7484;
+        --hp-fill: linear-gradient(90deg, #6e1414 0%, #b82929 65%, #df4242 100%);
+        --fp-fill: linear-gradient(90deg, #143d66 0%, #246da8 65%, #3ca0eb 100%);
+        --stamina-fill: linear-gradient(90deg, #194d2f 0%, #2e8552 65%, #4ec27d 100%);
+        --poise-fill: linear-gradient(90deg, #6b4e14 0%, #b88828 65%, #eab94d 100%);
+        --rot-crimson: #c93b4b;
+        --font-display: "Cinzel", Georgia, "Times New Roman", serif;
+        --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+        --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        min-height: 100vh;
+        color: var(--text-primary);
+        font-family: var(--font-sans);
+        background-color: var(--bg-void);
+        background-image:
+          radial-gradient(ellipse 80% 45% at 50% -10%, rgba(212, 175, 99, 0.16), transparent 65%),
+          radial-gradient(ellipse 55% 40% at 15% 85%, rgba(138, 36, 48, 0.09), transparent 60%),
+          radial-gradient(ellipse 55% 40% at 85% 85%, rgba(44, 96, 152, 0.08), transparent 60%);
+        overflow-x: hidden;
+      }
+
+      /* Subtle golden dust grain overlay */
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        background-image: radial-gradient(rgba(231, 204, 142, 0.07) 1px, transparent 0);
+        background-size: 36px 36px;
+        opacity: 0.45;
+        z-index: 0;
+      }
+
+      .app-shell {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        flex-direction: column;
+        min-height: 100vh;
+      }
+
+      /* ================= HEADER ================= */
+      header.topbar {
+        position: sticky;
+        top: 0;
+        z-index: 30;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 14px clamp(16px, 3.5vw, 40px);
+        background: rgba(7, 8, 12, 0.9);
+        backdrop-filter: blur(14px);
+        border-bottom: 1px solid var(--border-gold-dim);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+
+      .elden-ring-emblem {
+        width: 44px;
+        height: 44px;
+        flex: 0 0 auto;
+        filter: drop-shadow(0 0 10px rgba(212, 175, 99, 0.45));
+      }
+
+      .brand-title {
+        margin: 0;
+        font-family: var(--font-display);
+        font-size: clamp(16px, 2vw, 21px);
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        color: var(--gold-bright);
+        text-shadow: 0 2px 14px rgba(212, 175, 99, 0.35);
+      }
+
+      .brand-subtitle {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 3px;
+        font-size: 11.5px;
+        color: var(--text-secondary);
+      }
+
+      .engine-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 2px 9px;
+        border-radius: 999px;
+        border: 1px solid rgba(115, 200, 154, 0.35);
+        background: rgba(20, 48, 35, 0.55);
+        color: #8ee3b3;
+        font-family: var(--font-mono);
+        font-size: 10.5px;
+      }
+
+      .engine-pill .pulse {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #6ee7a8;
+        box-shadow: 0 0 8px #6ee7a8;
+        animation: pulseGlow 2s infinite ease-in-out;
+      }
+
+      @keyframes pulseGlow {
+        0%, 100% { opacity: 1; transform: scale(1); }
+        50% { opacity: 0.45; transform: scale(0.85); }
+      }
+
+      .nav-tabs {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        background: rgba(12, 15, 22, 0.9);
+        padding: 5px;
+        border-radius: 10px;
+        border: 1px solid var(--border-gold-dim);
+      }
+
+      .nav-tab {
+        appearance: none;
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--text-secondary);
+        font-family: var(--font-display);
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        padding: 8px 15px;
+        border-radius: 7px;
+        cursor: pointer;
+        transition: all 0.2s ease;
+      }
+
+      .nav-tab:hover {
+        color: var(--gold-bright);
+        background: rgba(212, 175, 99, 0.08);
+      }
+
+      .nav-tab.active {
+        color: var(--gold-bright);
+        border-color: var(--border-gold);
+        background: linear-gradient(180deg, rgba(212, 175, 99, 0.2), rgba(212, 175, 99, 0.07));
+        box-shadow: 0 0 18px rgba(212, 175, 99, 0.16);
+      }
+
+      .world-hud {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        font-size: 12px;
+      }
+
+      .hud-chip {
+        display: flex;
+        flex-direction: column;
+        padding: 5px 12px;
+        border-radius: 8px;
+        background: rgba(16, 19, 27, 0.85);
+        border: 1px solid var(--border-gold-dim);
+      }
+
+      .hud-chip-label {
+        font-size: 9.5px;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        color: var(--text-muted);
+      }
+
+      .hud-chip-value {
+        font-family: var(--font-display);
+        font-weight: 600;
+        color: var(--gold-bright);
+        font-size: 12.5px;
+      }
+
+      /* ================= MAIN CONTAINER ================= */
+      main.container {
+        width: min(1440px, 100%);
+        margin: 0 auto;
+        padding: 24px clamp(14px, 3vw, 36px) 48px;
+        flex: 1;
+      }
+
+      .view-section {
+        display: none;
+        animation: fadeIn 0.28s ease;
+      }
+
+      .view-section.active {
+        display: block;
+      }
+
+      @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(6px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+
+      /* ================= CARDS & PANELS ================= */
+      .panel {
+        position: relative;
+        background: var(--bg-surface);
+        border: 1px solid var(--border-gold-dim);
+        border-radius: 12px;
+        box-shadow: 0 18px 45px rgba(0, 0, 0, 0.45);
+        overflow: hidden;
+      }
+
+      .panel::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        border-radius: 12px;
+        box-shadow: inset 0 1px 0 rgba(242, 220, 159, 0.12);
+      }
+
+      .panel-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px 20px;
+        border-bottom: 1px solid var(--border-gold-dim);
+        background: linear-gradient(90deg, rgba(212, 175, 99, 0.08), transparent 70%);
+      }
+
+      .panel-title {
+        margin: 0;
+        font-family: var(--font-display);
+        font-size: 14.5px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        color: var(--gold-bright);
+        text-transform: uppercase;
+      }
+
+      .panel-body {
+        padding: 20px;
+      }
+
+      /* ================= BUTTONS ================= */
+      .btn {
+        appearance: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        padding: 9px 15px;
+        border-radius: 8px;
+        border: 1px solid var(--border-gold);
+        background: linear-gradient(180deg, rgba(44, 36, 22, 0.95), rgba(24, 20, 13, 0.98));
+        color: var(--gold-bright);
+        font-family: var(--font-sans);
+        font-size: 12.5px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.18s ease;
+      }
+
+      .btn:hover:not(:disabled) {
+        border-color: var(--border-gold-bright);
+        background: linear-gradient(180deg, rgba(64, 52, 31, 0.98), rgba(33, 27, 17, 0.98));
+        box-shadow: 0 0 18px rgba(212, 175, 99, 0.22);
+        transform: translateY(-1px);
+      }
+
+      .btn:active:not(:disabled) {
+        transform: translateY(0);
+      }
+
+      .btn:disabled {
+        opacity: 0.42;
+        cursor: not-allowed;
+      }
+
+      .btn-crimson {
+        border-color: rgba(214, 72, 86, 0.55);
+        background: linear-gradient(180deg, rgba(72, 20, 27, 0.95), rgba(38, 11, 15, 0.98));
+        color: #ffd6db;
+      }
+
+      .btn-crimson:hover:not(:disabled) {
+        border-color: #f06e7c;
+        box-shadow: 0 0 18px rgba(214, 72, 86, 0.28);
+      }
+
+      .btn-arcane {
+        border-color: rgba(74, 154, 226, 0.5);
+        background: linear-gradient(180deg, rgba(20, 46, 74, 0.95), rgba(11, 26, 43, 0.98));
+        color: #cfe8ff;
+      }
+
+      .btn-arcane:hover:not(:disabled) {
+        border-color: #7cc0ff;
+        box-shadow: 0 0 18px rgba(74, 154, 226, 0.26);
+      }
+
+      .btn-ghost {
+        border-color: rgba(140, 150, 170, 0.25);
+        background: rgba(18, 22, 31, 0.8);
+        color: var(--text-secondary);
+      }
+
+      .btn-ghost:hover:not(:disabled) {
+        border-color: var(--border-gold);
+        color: var(--gold-bright);
+      }
+
+      /* ================= ARENA VIEW ================= */
+      .arena-controls-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        margin-bottom: 20px;
+        padding: 14px 18px;
+        border-radius: 12px;
+        background: var(--bg-surface);
+        border: 1px solid var(--border-gold-dim);
+      }
+
+      .encounter-selector {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .encounter-pill {
+        appearance: none;
+        padding: 7px 13px;
+        border-radius: 8px;
+        border: 1px solid rgba(160, 168, 184, 0.22);
+        background: rgba(15, 18, 26, 0.9);
+        color: var(--text-secondary);
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.18s ease;
+      }
+
+      .encounter-pill:hover {
+        border-color: var(--border-gold);
+        color: var(--text-primary);
+      }
+
+      .encounter-pill.active {
+        border-color: var(--gold-primary);
+        background: rgba(212, 175, 99, 0.16);
+        color: var(--gold-bright);
+      }
+
+      .arena-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+        margin-bottom: 20px;
+      }
+
+      @media (max-width: 960px) {
+        .arena-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .combatant-card {
+        position: relative;
+        padding: 20px;
+        border-radius: 12px;
+        background: var(--bg-surface-elevated);
+        border: 1px solid var(--border-gold-dim);
+        transition: transform 0.18s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+      }
+
+      .combatant-card.boss-card {
+        border-color: rgba(201, 59, 75, 0.32);
+        background:
+          radial-gradient(circle at 90% 10%, rgba(201, 59, 75, 0.12), transparent 55%),
+          var(--bg-surface-elevated);
+      }
+
+      .combatant-card.hero-card {
+        border-color: rgba(212, 175, 99, 0.32);
+        background:
+          radial-gradient(circle at 10% 10%, rgba(212, 175, 99, 0.11), transparent 55%),
+          var(--bg-surface-elevated);
+      }
+
+      .combatant-card.hit-shake {
+        animation: cardHit 0.36s ease;
+        border-color: #ef5350 !important;
+        box-shadow: 0 0 28px rgba(239, 83, 80, 0.35);
+      }
+
+      .combatant-card.staggered-glow {
+        border-color: #f5b942 !important;
+        box-shadow: 0 0 26px rgba(245, 185, 66, 0.32);
+      }
+
+      @keyframes cardHit {
+        0%, 100% { transform: translateX(0); }
+        20% { transform: translateX(-6px); }
+        45% { transform: translateX(6px); }
+        70% { transform: translateX(-3px); }
+      }
+
+      .combatant-header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 14px;
+      }
+
+      .combatant-role {
+        font-size: 10.5px;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--gold-muted);
+      }
+
+      .boss-card .combatant-role {
+        color: #d96b78;
+      }
+
+      .combatant-name {
+        margin: 2px 0 4px;
+        font-family: var(--font-display);
+        font-size: 19px;
+        font-weight: 700;
+        color: var(--text-primary);
+      }
+
+      .combatant-meta {
+        font-size: 12px;
+        color: var(--text-secondary);
+      }
+
+      .state-badge {
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-weight: 600;
+        border: 1px solid rgba(115, 200, 154, 0.35);
+        background: rgba(20, 48, 35, 0.5);
+        color: #8ce6b5;
+        white-space: nowrap;
+      }
+
+      .state-badge.staggered {
+        border-color: rgba(245, 185, 66, 0.55);
+        background: rgba(68, 49, 12, 0.65);
+        color: #ffd678;
+      }
+
+      .state-badge.fallen {
+        border-color: rgba(229, 77, 77, 0.55);
+        background: rgba(66, 16, 20, 0.7);
+        color: #ff9c9c;
+      }
+
+      /* Vital Bars */
+      .vitals-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        margin-bottom: 14px;
+      }
+
+      .vital-row {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+      .vital-labels {
+        display: flex;
+        justify-content: space-between;
+        font-size: 11.5px;
+        font-family: var(--font-mono);
+      }
+
+      .vital-label-name {
+        color: var(--text-secondary);
+        font-weight: 600;
+      }
+
+      .vital-label-val {
+        color: var(--text-primary);
+      }
+
+      .bar-track {
+        height: 10px;
+        border-radius: 999px;
+        background: rgba(5, 7, 10, 0.95);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        overflow: hidden;
+      }
+
+      .bar-track.compact {
+        height: 6px;
+      }
+
+      .bar-fill {
+        height: 100%;
+        border-radius: 999px;
+        transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+
+      .bar-fill.hp { background: var(--hp-fill); }
+      .bar-fill.fp { background: var(--fp-fill); }
+      .bar-fill.stamina { background: var(--stamina-fill); }
+      .bar-fill.poise { background: var(--poise-fill); }
+
+      .sub-bars-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+      }
+
+      /* Attributes & Status Chips */
+      .attr-strip {
+        display: grid;
+        grid-template-columns: repeat(8, 1fr);
+        gap: 6px;
+        padding: 9px 10px;
+        border-radius: 8px;
+        background: var(--bg-inset);
+        border: 1px solid rgba(255, 255, 255, 0.06);
+        margin-bottom: 12px;
+        text-align: center;
+      }
+
+      @media (max-width: 540px) {
+        .attr-strip {
+          grid-template-columns: repeat(4, 1fr);
+        }
+      }
+
+      .attr-cell span {
+        display: block;
+        font-size: 9.5px;
+        color: var(--text-muted);
+        font-family: var(--font-mono);
+      }
+
+      .attr-cell strong {
+        font-size: 12.5px;
+        color: var(--gold-bright);
+        font-family: var(--font-mono);
+      }
+
+      .tags-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        min-height: 26px;
+      }
+
+      .tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 3px 9px;
+        border-radius: 6px;
+        font-size: 11px;
+        font-family: var(--font-mono);
+        background: rgba(212, 175, 99, 0.1);
+        border: 1px solid rgba(212, 175, 99, 0.28);
+        color: var(--gold-bright);
+      }
+
+      .tag.godslaying {
+        background: rgba(242, 220, 159, 0.16);
+        border-color: #f2dc9f;
+        color: #fff3cc;
+        box-shadow: 0 0 12px rgba(242, 220, 159, 0.2);
+      }
+
+      .tag.mortal {
+        background: rgba(120, 130, 148, 0.14);
+        border-color: rgba(120, 130, 148, 0.35);
+        color: #b4bcc9;
+      }
+
+      .tag.status-active {
+        background: rgba(201, 59, 75, 0.18);
+        border-color: rgba(201, 59, 75, 0.5);
+        color: #ff9ea8;
+      }
+
+      .tag.ally-badge {
+        background: rgba(74, 154, 226, 0.16);
+        border-color: rgba(74, 154, 226, 0.45);
+        color: #a9d6ff;
+      }
+
+      /* Tactical Command Deck */
+      .command-deck {
+        margin-bottom: 20px;
+      }
+
+      .command-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+        gap: 10px;
+      }
+
+      .cmd-btn {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+        padding: 11px 13px;
+        border-radius: 9px;
+        border: 1px solid var(--border-gold-dim);
+        background: rgba(15, 18, 27, 0.92);
+        color: var(--text-primary);
+        text-align: left;
+        cursor: pointer;
+        transition: all 0.16s ease;
+      }
+
+      .cmd-btn:hover:not(:disabled) {
+        border-color: var(--gold-primary);
+        background: rgba(34, 29, 19, 0.95);
+        transform: translateY(-1px);
+      }
+
+      .cmd-btn:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+      }
+
+      .cmd-title {
+        font-weight: 600;
+        font-size: 12.5px;
+        color: var(--gold-bright);
+      }
+
+      .cmd-sub {
+        font-size: 11px;
+        color: var(--text-secondary);
+        font-family: var(--font-mono);
+      }
+
+      /* Telemetry Feed */
+      .telemetry-stream {
+        max-height: 360px;
+        overflow-y: auto;
+        padding: 16px 18px;
+        background: var(--bg-inset);
+        font-family: var(--font-mono);
+        font-size: 12px;
+        line-height: 1.65;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .log-entry {
+        padding: 6px 10px;
+        border-radius: 6px;
+        border-left: 3px solid rgba(212, 175, 99, 0.35);
+        background: rgba(255, 255, 255, 0.02);
+      }
+
+      .log-entry.damage {
+        border-left-color: #df4242;
+        background: rgba(223, 66, 66, 0.06);
+      }
+
+      .log-entry.poise {
+        border-left-color: #eab94d;
+        background: rgba(234, 185, 77, 0.08);
+      }
+
+      .log-entry.phase {
+        border-left-color: #c86dd7;
+        background: rgba(200, 109, 215, 0.09);
+        color: #f3c6ff;
+      }
+
+      .log-entry.victory {
+        border-left-color: #f2dc9f;
+        background: rgba(212, 175, 99, 0.14);
+        color: var(--gold-bright);
+        font-weight: 600;
+      }
+
+      /* ================= CHRONICLE (5 ACTS) VIEW ================= */
+      .acts-layout {
+        display: grid;
+        grid-template-columns: 310px 1fr;
+        gap: 20px;
+      }
+
+      @media (max-width: 900px) {
+        .acts-layout {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .act-stepper {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .act-step-btn {
+        appearance: none;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        padding: 12px 14px;
+        border-radius: 9px;
+        border: 1px solid var(--border-gold-dim);
+        background: rgba(14, 17, 25, 0.85);
+        color: var(--text-secondary);
+        text-align: left;
+        cursor: pointer;
+        transition: all 0.18s ease;
+      }
+
+      .act-step-btn:hover {
+        border-color: var(--border-gold);
+        color: var(--text-primary);
+      }
+
+      .act-step-btn.active {
+        border-color: var(--gold-primary);
+        background: linear-gradient(90deg, rgba(212, 175, 99, 0.16), rgba(14, 17, 25, 0.95));
+        color: var(--gold-bright);
+      }
+
+      .act-step-btn.completed .act-kicker::after {
+        content: " ✓";
+        color: #6ee7a8;
+      }
+
+      .act-kicker {
+        font-family: var(--font-mono);
+        font-size: 10.5px;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--gold-muted);
+      }
+
+      .act-name {
+        font-family: var(--font-display);
+        font-size: 13.5px;
+        font-weight: 700;
+      }
+
+      .chronicle-output-card {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+
+      .forge-demo-box {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        align-items: center;
+        gap: 16px;
+        padding: 16px 18px;
+        border-radius: 10px;
+        background: rgba(212, 175, 99, 0.06);
+        border: 1px solid var(--border-gold);
+      }
+
+      @media (max-width: 640px) {
+        .forge-demo-box {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .chronicle-feed {
+        max-height: 540px;
+        overflow-y: auto;
+        padding: 18px;
+        border-radius: 10px;
+        background: var(--bg-inset);
+        border: 1px solid rgba(255, 255, 255, 0.06);
+        font-family: var(--font-mono);
+        font-size: 12px;
+        line-height: 1.7;
+        white-space: pre-wrap;
+      }
+
+      /* ================= WORLD & ARSENAL VIEW ================= */
+      .world-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: 16px;
+        margin-bottom: 22px;
+      }
+
+      .region-card {
+        padding: 16px 18px;
+        border-radius: 10px;
+        background: var(--bg-surface-elevated);
+        border: 1px solid var(--border-gold-dim);
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .region-tier {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        color: var(--gold-primary);
+      }
+
+      .region-name {
+        font-family: var(--font-display);
+        font-size: 16px;
+        font-weight: 700;
+        color: var(--gold-bright);
+      }
+
+      .catalog-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+        gap: 12px;
+      }
+
+      .item-card {
+        padding: 13px 15px;
+        border-radius: 9px;
+        background: var(--bg-inset);
+        border: 1px solid rgba(255, 255, 255, 0.07);
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+
+      .item-kind-badge {
+        align-self: flex-start;
+        font-family: var(--font-mono);
+        font-size: 10px;
+        padding: 2px 7px;
+        border-radius: 4px;
+        background: rgba(212, 175, 99, 0.12);
+        color: var(--gold-primary);
+      }
+
+      .item-name {
+        font-weight: 600;
+        font-size: 13px;
+        color: var(--text-primary);
+      }
+
+      .item-desc {
+        font-size: 11.5px;
+        color: var(--text-secondary);
+        line-height: 1.45;
+      }
+
+      /* ================= SOULS BANNER OVERLAY ================= */
+      .souls-banner-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 60;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.45s ease;
+        background: radial-gradient(circle, rgba(0, 0, 0, 0.72) 0%, rgba(0, 0, 0, 0.25) 100%);
+      }
+
+      .souls-banner-overlay.visible {
+        opacity: 1;
+      }
+
+      .souls-banner-strip {
+        width: 100%;
+        padding: 26px 16px;
+        text-align: center;
+        background: linear-gradient(
+          90deg,
+          transparent 0%,
+          rgba(12, 10, 8, 0.92) 22%,
+          rgba(12, 10, 8, 0.92) 78%,
+          transparent 100%
+        );
+        border-top: 1px solid rgba(212, 175, 99, 0.55);
+        border-bottom: 1px solid rgba(212, 175, 99, 0.55);
+        box-shadow: 0 0 60px rgba(0, 0, 0, 0.9);
+      }
+
+      .souls-banner-text {
+        font-family: var(--font-display);
+        font-size: clamp(24px, 4.5vw, 48px);
+        font-weight: 700;
+        letter-spacing: 0.24em;
+        color: var(--gold-bright);
+        text-shadow:
+          0 0 24px rgba(212, 175, 99, 0.75),
+          0 0 48px rgba(212, 175, 99, 0.35);
+      }
+
+      .souls-banner-sub {
+        margin-top: 6px;
+        font-family: var(--font-display);
+        font-size: 13px;
+        letter-spacing: 0.16em;
+        color: var(--text-secondary);
+      }
+
+      .error-box {
+        padding: 24px;
+        border-radius: 12px;
+        border: 1px solid rgba(229, 77, 77, 0.55);
+        background: rgba(54, 14, 18, 0.85);
+        color: #ffd4d4;
+        font-family: var(--font-mono);
+        font-size: 13px;
+        line-height: 1.6;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app-shell">
+      <!-- SOULS VICTORY / PHASE BANNER -->
+      <div class="souls-banner-overlay" id="souls-banner" aria-hidden="true">
+        <div class="souls-banner-strip">
+          <div class="souls-banner-text" id="souls-banner-title">DEMIGOD FELLED</div>
+          <div class="souls-banner-sub" id="souls-banner-sub">THE LANDS BETWEEN</div>
+        </div>
+      </div>
+
+      <!-- TOP NAVIGATION BAR -->
+      <header class="topbar">
+        <div class="brand">
+          <svg class="elden-ring-emblem" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+            <circle cx="32" cy="24" r="14" stroke="#e7cc8e" stroke-width="2" />
+            <circle cx="24" cy="36" r="14" stroke="#d4af63" stroke-width="2" />
+            <circle cx="40" cy="36" r="14" stroke="#d4af63" stroke-width="2" />
+            <line x1="32" y1="6" x2="32" y2="58" stroke="#f2dc9f" stroke-width="2" />
+            <path d="M18 14 C24 20, 40 20, 46 14" stroke="#e7cc8e" stroke-width="1.8" fill="none" />
+          </svg>
+          <div>
+            <h1 class="brand-title">ELDEN RING · LANDS BETWEEN</h1>
+            <div class="brand-subtitle">
+              <span class="engine-pill"><span class="pulse"></span>Motor TypeScript Ativo</span>
+              <span>Simulação em tempo real executada diretamente pelas classes compiladas</span>
+            </div>
+          </div>
+        </div>
+
+        <nav class="nav-tabs" aria-label="Modos de Visualização">
+          <button class="nav-tab active" data-tab="arena" type="button">⚔️ Arena de Combate</button>
+          <button class="nav-tab" data-tab="chronicle" type="button">📜 Crônica (5 Atos)</button>
+          <button class="nav-tab" data-tab="world" type="button">🌍 Mundo &amp; Arsenal</button>
+        </nav>
+
+        <div class="world-hud">
+          <div class="hud-chip">
+            <span class="hud-chip-label">Era Proclamada</span>
+            <span class="hud-chip-value" id="hud-age">Age of the Erdtree</span>
+          </div>
+          <div class="hud-chip">
+            <span class="hud-chip-label">Runas do Maculado</span>
+            <span class="hud-chip-value" id="hud-runes">250,000</span>
+          </div>
+        </div>
+      </header>
+
+      <main class="container" id="main-container">
+        <!-- ==================== TAB 1: ARENA DE COMBATE ==================== -->
+        <section class="view-section active" id="view-arena">
+          <div class="arena-controls-bar">
+            <div class="encounter-selector" id="encounter-selector">
+              <button class="encounter-pill active" data-boss="malenia" type="button">
+                🌺 Malenia, Blade of Miquella
+              </button>
+              <button class="encounter-pill" data-boss="radagon" type="button">
+                🌌 Radagon &amp; Elden Beast
+              </button>
+              <button class="encounter-pill" data-boss="radahn" type="button">
+                ☄️ Starscourge Radahn
+              </button>
+              <button class="encounter-pill" data-boss="fortissax" type="button">
+                ⚡ Lichdragon Fortissax
+              </button>
+            </div>
+
+            <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+              <button class="btn" id="btn-auto-duel" type="button">▶ Simular Duelo Completo</button>
+              <button class="btn btn-arcane" id="btn-step-turn" type="button">⏭ Avançar 1 Turno</button>
+              <button class="btn btn-ghost" id="btn-reset-duel" type="button">↻ Reiniciar Encontro</button>
+            </div>
+          </div>
+
+          <!-- COMBATANTS HUD -->
+          <div class="arena-grid">
+            <!-- HERO CARD -->
+            <article class="combatant-card hero-card" id="hero-card">
+              <div class="combatant-header">
+                <div>
+                  <div class="combatant-role">Tarnished · Land of Reeds</div>
+                  <h2 class="combatant-name" id="hero-name">Tarnished of No Renown</h2>
+                  <div class="combatant-meta" id="hero-weapon-meta">Rivers of Blood +10 · Erdtree Seal</div>
+                </div>
+                <span class="state-badge" id="hero-state-badge">NormalState</span>
+              </div>
+
+              <div class="vitals-stack">
+                <div class="vital-row">
+                  <div class="vital-labels">
+                    <span class="vital-label-name">HP (Vitalidade)</span>
+                    <span class="vital-label-val" id="hero-hp-text">1600 / 1600</span>
+                  </div>
+                  <div class="bar-track">
+                    <div class="bar-fill hp" id="hero-hp-bar" style="width: 100%"></div>
+                  </div>
+                </div>
+
+                <div class="sub-bars-grid">
+                  <div class="vital-row">
+                    <div class="vital-labels">
+                      <span class="vital-label-name">FP</span>
+                      <span class="vital-label-val" id="hero-fp-text">200/200</span>
+                    </div>
+                    <div class="bar-track compact">
+                      <div class="bar-fill fp" id="hero-fp-bar" style="width: 100%"></div>
+                    </div>
+                  </div>
+                  <div class="vital-row">
+                    <div class="vital-labels">
+                      <span class="vital-label-name">Stamina</span>
+                      <span class="vital-label-val" id="hero-stamina-text">160/160</span>
+                    </div>
+                    <div class="bar-track compact">
+                      <div class="bar-fill stamina" id="hero-stamina-bar" style="width: 100%"></div>
+                    </div>
+                  </div>
+                  <div class="vital-row">
+                    <div class="vital-labels">
+                      <span class="vital-label-name">Poise</span>
+                      <span class="vital-label-val" id="hero-poise-text">32/32</span>
+                    </div>
+                    <div class="bar-track compact">
+                      <div class="bar-fill poise" id="hero-poise-bar" style="width: 100%"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="attr-strip" id="hero-attrs"></div>
+              <div class="tags-row" id="hero-tags"></div>
+            </article>
+
+            <!-- BOSS CARD -->
+            <article class="combatant-card boss-card" id="boss-card">
+              <div class="combatant-header">
+                <div>
+                  <div class="combatant-role" id="boss-role">Demigod · Shardbearer</div>
+                  <h2 class="combatant-name" id="boss-name">Malenia, Blade of Miquella</h2>
+                  <div class="combatant-meta" id="boss-weapon-meta">Hand of Malenia · Waterfowl Dance</div>
+                </div>
+                <span class="state-badge" id="boss-state-badge">NormalState</span>
+              </div>
+
+              <div class="vitals-stack">
+                <div class="vital-row">
+                  <div class="vital-labels">
+                    <span class="vital-label-name">HP (Vitalidade)</span>
+                    <span class="vital-label-val" id="boss-hp-text">1800 / 1800</span>
+                  </div>
+                  <div class="bar-track">
+                    <div class="bar-fill hp" id="boss-hp-bar" style="width: 100%"></div>
+                  </div>
+                </div>
+
+                <div class="sub-bars-grid">
+                  <div class="vital-row">
+                    <div class="vital-labels">
+                      <span class="vital-label-name">FP</span>
+                      <span class="vital-label-val" id="boss-fp-text">200/200</span>
+                    </div>
+                    <div class="bar-track compact">
+                      <div class="bar-fill fp" id="boss-fp-bar" style="width: 100%"></div>
+                    </div>
+                  </div>
+                  <div class="vital-row">
+                    <div class="vital-labels">
+                      <span class="vital-label-name">Stamina</span>
+                      <span class="vital-label-val" id="boss-stamina-text">180/180</span>
+                    </div>
+                    <div class="bar-track compact">
+                      <div class="bar-fill stamina" id="boss-stamina-bar" style="width: 100%"></div>
+                    </div>
+                  </div>
+                  <div class="vital-row">
+                    <div class="vital-labels">
+                      <span class="vital-label-name">Poise</span>
+                      <span class="vital-label-val" id="boss-poise-text">65/65</span>
+                    </div>
+                    <div class="bar-track compact">
+                      <div class="bar-fill poise" id="boss-poise-bar" style="width: 100%"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="attr-strip" id="boss-attrs"></div>
+              <div class="tags-row" id="boss-tags"></div>
+            </article>
+          </div>
+
+          <!-- INTERACTIVE PLAYER COMMANDS -->
+          <section class="panel command-deck">
+            <div class="panel-header">
+              <h3 class="panel-title">Comandos Táticos do Maculado (Execução Direta no Motor TypeScript)</h3>
+              <span style="font-family: var(--font-mono); font-size: 11.5px; color: var(--text-secondary);" id="turn-counter">
+                Turno 0 · Aguardando ação
+              </span>
+            </div>
+            <div class="panel-body">
+              <div class="command-grid" id="player-commands">
+                <button class="cmd-btn" data-action="light" type="button">
+                  <span class="cmd-title">⚔️ Corte Rápido (Light Attack)</span>
+                  <span class="cmd-sub">Rivers of Blood · Stamina 12</span>
+                </button>
+                <button class="cmd-btn" data-action="heavy" type="button">
+                  <span class="cmd-title">🗡️ Golpe Carregado (Heavy)</span>
+                  <span class="cmd-sub">1.4x Dano · +30 Poise Dmg</span>
+                </button>
+                <button class="cmd-btn" data-action="art" type="button">
+                  <span class="cmd-title">🩸 Ash of War: Seppuku</span>
+                  <span class="cmd-sub">1.85x · +85 Hemorrhage · 20 FP</span>
+                </button>
+                <button class="cmd-btn" data-action="sorcery" type="button">
+                  <span class="cmd-title">❄️ Adula's Moonblade</span>
+                  <span class="cmd-sub">Magic +55 Frostbite · 26 FP</span>
+                </button>
+                <button class="cmd-btn" data-action="incantation" type="button">
+                  <span class="cmd-title">🖤 Maliketh's Black Blade</span>
+                  <span class="cmd-sub">Holy +50 Destined Death · 35 FP</span>
+                </button>
+                <button class="cmd-btn" data-action="crimson" type="button">
+                  <span class="cmd-title">🍷 Crimson Flask</span>
+                  <span class="cmd-sub" id="cmd-crimson-sub">Restaura HP · Cargas: 6/6</span>
+                </button>
+                <button class="cmd-btn" data-action="cerulean" type="button">
+                  <span class="cmd-title">🧪 Cerulean Flask</span>
+                  <span class="cmd-sub" id="cmd-cerulean-sub">Restaura FP · Cargas: 4/4</span>
+                </button>
+                <button class="cmd-btn" data-action="grease" type="button">
+                  <span class="cmd-title">🔥 Aplicar Blood Grease</span>
+                  <span class="cmd-sub">Reveste lâmina (+35 Bleed · 4t)</span>
+                </button>
+                <button class="cmd-btn" data-action="rotpot" type="button">
+                  <span class="cmd-title">🏺 Arremessar Rot Pot</span>
+                  <span class="cmd-sub" id="cmd-rotpot-sub">+95 Scarlet Rot · Cargas: 3/3</span>
+                </button>
+                <button class="cmd-btn" data-action="summon" type="button">
+                  <span class="cmd-title">🪞 Invocar Mimic Tear +10</span>
+                  <span class="cmd-sub" id="cmd-summon-sub">Custo: 45 FP · Aliado em combate</span>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- LIVE TELEMETRY FEED -->
+          <section class="panel">
+            <div class="panel-header">
+              <h3 class="panel-title">Telemetria de Combate (Eventos Emitidos pelo Motor)</h3>
+              <button class="btn btn-ghost" id="btn-clear-log" type="button" style="padding: 5px 10px; font-size: 11px;">
+                Limpar Registro
+              </button>
+            </div>
+            <div class="telemetry-stream" id="arena-log" aria-live="polite"></div>
+          </section>
+        </section>
+
+        <!-- ==================== TAB 2: CRÔNICA (5 ATOS) ==================== -->
+        <section class="view-section" id="view-chronicle">
+          <div class="acts-layout">
+            <aside class="panel">
+              <div class="panel-header">
+                <h3 class="panel-title">Atos da Crônica</h3>
+              </div>
+              <div class="panel-body">
+                <div class="act-stepper" id="act-stepper">
+                  <button class="act-step-btn active" data-act="0" type="button">
+                    <span class="act-kicker">Prólogo</span>
+                    <span class="act-name">Leis Cósmicas &amp; Catálogo (16 Tipos)</span>
+                  </button>
+                  <button class="act-step-btn" data-act="1" type="button">
+                    <span class="act-kicker">Ato I</span>
+                    <span class="act-name">A Era da Térvore &amp; Ordem Áurea</span>
+                  </button>
+                  <button class="act-step-btn" data-act="2" type="button">
+                    <span class="act-kicker">Ato II</span>
+                    <span class="act-name">A Forja de Hewg (+0 vs +10)</span>
+                  </button>
+                  <button class="act-step-btn" data-act="3" type="button">
+                    <span class="act-kicker">Ato III</span>
+                    <span class="act-name">Linhagens &amp; 8 Aflições de Status</span>
+                  </button>
+                  <button class="act-step-btn" data-act="4" type="button">
+                    <span class="act-kicker">Ato IV</span>
+                    <span class="act-name">Haligtree: Malenia, Deusa da Podridão</span>
+                  </button>
+                  <button class="act-step-btn" data-act="5" type="button">
+                    <span class="act-kicker">Ato V &amp; Epílogo</span>
+                    <span class="act-name">Radagon, Elden Beast &amp; Era das Estrelas</span>
+                  </button>
+                </div>
+
+                <div style="margin-top: 16px; display: flex; flex-direction: column; gap: 8px;">
+                  <button class="btn" id="btn-run-all-acts" type="button">⚡ Executar Crônica Completa</button>
+                  <button class="btn btn-ghost" id="btn-next-act" type="button">Próximo Ato ➔</button>
+                </div>
+              </div>
+            </aside>
+
+            <div class="chronicle-output-card">
+              <!-- INTERACTIVE SMITHING FORGE TESTER -->
+              <div class="forge-demo-box">
+                <div>
+                  <div style="font-family: var(--font-display); font-weight: 700; color: var(--gold-bright); font-size: 14px;">
+                    🔨 Bigorna do Mestre Ferreiro Hewg — Teste de Imunidade Divina
+                  </div>
+                  <div style="font-size: 12px; color: var(--text-secondary); margin-top: 4px;" id="forge-status-text">
+                    Rivers of Blood +0 (Mortal) · Golpes mortais são anulados por Semideuses (HP permanece 1200/1200).
+                  </div>
+                </div>
+                <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+                  <button class="btn btn-crimson" id="btn-forge-strike" type="button">⚔️ Golpear Semideus</button>
+                  <button class="btn" id="btn-forge-upgrade" type="button">🔥 Forjar +1 Somber</button>
+                  <button class="btn btn-ghost" id="btn-forge-reset" type="button">↺ Resetar +0</button>
+                </div>
+              </div>
+
+              <section class="panel">
+                <div class="panel-header">
+                  <h3 class="panel-title" id="chronicle-act-title">Prólogo — Leis Cósmicas &amp; Catálogo</h3>
+                  <span style="font-family: var(--font-mono); font-size: 11px; color: var(--gold-primary);">
+                    Saída ao vivo do motor TypeScript
+                  </span>
+                </div>
+                <div class="panel-body">
+                  <div class="chronicle-feed" id="chronicle-feed"></div>
+                </div>
+              </section>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 3: MUNDO & ARSENAL ==================== -->
+        <section class="view-section" id="view-world">
+          <section class="panel" style="margin-bottom: 20px;">
+            <div class="panel-header">
+              <h3 class="panel-title">Terras Intermédias — Regiões Registradas no Mundo</h3>
+              <button class="btn btn-arcane" id="btn-toggle-age" type="button">
+                🌙 Alternar Era (Térvore ⇄ Estrelas)
+              </button>
+            </div>
+            <div class="panel-body">
+              <div class="world-grid" id="world-regions-grid"></div>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-header">
+              <h3 class="panel-title">Catálogo Instanciado pelo Motor (Todos os 16 Tipos de Item)</h3>
+              <span style="font-family: var(--font-mono); font-size: 11.5px; color: var(--text-secondary);" id="catalog-count-label">
+                23 itens ativos
+              </span>
+            </div>
+            <div class="panel-body">
+              <div class="catalog-grid" id="catalog-grid"></div>
+            </div>
+          </section>
+        </section>
+      </main>
+    </div>
+
+    <script type="module">
+      const mainContainer = document.getElementById("main-container");
+
+      let ER;
+      let webBoot;
+      try {
+        ER = await import("./dist/index.js");
+        webBoot = await import("./dist/web.js");
+      } catch (err) {
+        mainContainer.innerHTML = `
+          <div class="error-box">
+            <strong>Não foi possível carregar o motor TypeScript compilado (./dist/index.js).</strong><br /><br />
+            Certifique-se de iniciar o servidor com <code>npm run cinema</code> (que compila o TypeScript via <code>tsc</code> antes de abrir o visualizador).<br /><br />
+            Detalhe técnico: ${err instanceof Error ? err.message : String(err)}
+          </div>
+        `;
+        throw err;
+      }
+
+      // Initialize the base engine state from src/web.ts
+      webBoot.bootRealEngine();
+
+      // =========================================================================
+      // SHARED HELPERS FOR BUILDING REAL TYPESCRIPT CATALOGS & ENTITIES
+      // =========================================================================
+      function createStatusSuite() {
+        const registry = new ER.StatusEffectRegistry();
+        const effects = {
+          hemorrhage: new ER.Hemorrhage(),
+          frostbite: new ER.Frostbite(),
+          poison: new ER.Poison(),
+          scarletRot: new ER.ScarletRot(),
+          destinedDeath: new ER.DestinedDeath(),
+          madness: new ER.Madness(),
+          sleep: new ER.Sleep(),
+          deathBlight: new ER.DeathBlight(),
+        };
+        Object.values(effects).forEach((e) => registry.register(e));
+        return { registry, effects };
+      }
+
+      function buildFullItemFactory(registry, effects) {
+        const factory = new ER.ItemFactory();
+        factory.resolveEffectRegistry(registry);
+
+        const mimicTemplate = new ER.SpiritTemplate(
+          "mimic-tear",
+          "Mimic Tear +10",
+          820,
+          new ER.Attributes({
+            vigor: 45,
+            mind: 30,
+            endurance: 35,
+            strength: 35,
+            dexterity: 50,
+            intelligence: 25,
+            faith: 30,
+            arcane: 45,
+          }),
+          [new ER.WeightedOption(1, new ER.LightAttackStrategy(1.0))],
+        );
+
+        factory.loadCatalog([
+          new ER.MeleeWeaponCatalogEntry({
+            id: "rivers-of-blood",
+            kind: ER.ItemKind.MELEE_WEAPON,
+            name: "Rivers of Blood",
+            description: "Katana amaldiçoada de Okina, banhada em sangue.",
+            maxStack: 1,
+            runeValue: 8000,
+            baseUpgradeRuneCost: 400,
+            trackKind: ER.TrackKind.SOMBER,
+            category: ER.MeleeWeaponCategory.KATANA,
+            damageType: ER.DamageType.SLASH,
+            basePhysicalDamage: 128,
+            reach: 2.3,
+            canTwoHand: true,
+            twoHandedStrengthMultiplier: 1.5,
+            scaling: new ER.ScalingProfile(
+              new Map([
+                [ER.AttributeName.DEXTERITY, ER.Grade.B],
+                [ER.AttributeName.ARCANE, ER.Grade.D],
+              ]),
+            ),
+            baseCost: new ER.ResourceCost(12, 0),
+          }),
+          new ER.MeleeWeaponCatalogEntry({
+            id: "hand-of-malenia",
+            kind: ER.ItemKind.MELEE_WEAPON,
+            name: "Hand of Malenia",
+            description: "Lâmina dourada forjada para a Espada de Miquella.",
+            maxStack: 1,
+            runeValue: 20000,
+            baseUpgradeRuneCost: 500,
+            trackKind: ER.TrackKind.SOMBER,
+            category: ER.MeleeWeaponCategory.KATANA,
+            damageType: ER.DamageType.SLASH,
+            basePhysicalDamage: 155,
+            reach: 2.8,
+            canTwoHand: true,
+            twoHandedStrengthMultiplier: 1.5,
+            scaling: new ER.ScalingProfile(
+              new Map([
+                [ER.AttributeName.STRENGTH, ER.Grade.E],
+                [ER.AttributeName.DEXTERITY, ER.Grade.B],
+              ]),
+            ),
+            baseCost: new ER.ResourceCost(18, 0),
+          }),
+          new ER.RangedWeaponCatalogEntry({
+            id: "lion-greatbow",
+            kind: ER.ItemKind.RANGED_WEAPON,
+            name: "Lion Greatbow",
+            description: "Arco colossal empunhado pelo General Radahn.",
+            maxStack: 1,
+            runeValue: 12000,
+            baseUpgradeRuneCost: 500,
+            trackKind: ER.TrackKind.SOMBER,
+            category: ER.RangedWeaponCategory.GREATBOW,
+            damageType: ER.DamageType.PIERCE,
+            basePhysicalDamage: 145,
+            range: 60,
+            scaling: new ER.ScalingProfile(
+              new Map([
+                [ER.AttributeName.STRENGTH, ER.Grade.C],
+                [ER.AttributeName.DEXTERITY, ER.Grade.C],
+              ]),
+            ),
+            baseCost: new ER.ResourceCost(18, 0),
+          }),
+          new ER.CatalystCatalogEntry({
+            id: "erdtree-seal",
+            kind: ER.ItemKind.CATALYST,
+            name: "Erdtree Seal",
+            description: "Selo sagrado sem peso da Ordem Áurea.",
+            maxStack: 1,
+            runeValue: 6000,
+            baseUpgradeRuneCost: 450,
+            trackKind: ER.TrackKind.SOMBER,
+            category: ER.CatalystCategory.SACRED_SEAL,
+            scaling: new ER.ScalingProfile(new Map([[ER.AttributeName.FAITH, ER.Grade.S]])),
+          }),
+          new ER.ShieldCatalogEntry({
+            id: "fingerprint-shield",
+            kind: ER.ItemKind.SHIELD,
+            name: "Fingerprint Stone Shield",
+            description: "Lápide gravada com as marcas dos Três Dedos.",
+            maxStack: 1,
+            runeValue: 9000,
+            baseUpgradeRuneCost: 300,
+            trackKind: ER.TrackKind.STANDARD,
+            category: ER.ShieldCategory.GREATSHIELD,
+            guardBoost: 86,
+          }),
+          new ER.ArmorCatalogEntry({
+            id: "maliketh-armor",
+            kind: ER.ItemKind.ARMOR,
+            name: "Maliketh's Armor",
+            description: "Armadura negra incrustada com ouro da Lâmina Negra.",
+            maxStack: 1,
+            runeValue: 4000,
+            weight: 14.5,
+            slot: ER.ArmorSlot.CHEST,
+            poise: 32,
+            damageNegation: new Map([
+              [ER.DamageType.HOLY, 16.5],
+              [ER.DamageType.SLASH, 14.0],
+            ]),
+            resistance: new Map([
+              ["Destined Death", 45],
+              ["Scarlet Rot", 35],
+            ]),
+          }),
+          new ER.TalismanCatalogEntry({
+            id: "lord-of-blood-exultation",
+            kind: ER.ItemKind.TALISMAN,
+            name: "Lord of Blood's Exultation",
+            description: "Eleva Destreza (+8) e Arcano (+8) pelo poder do sangue.",
+            maxStack: 1,
+            runeValue: 5000,
+            weight: 0.9,
+            modifier: new ER.Modifier(
+              "Lord of Blood's Exultation",
+              new Map([
+                [ER.AttributeName.DEXTERITY, 8],
+                [ER.AttributeName.ARCANE, 8],
+              ]),
+              new Map(),
+            ),
+          }),
+          new ER.AmmunitionCatalogEntry({
+            id: "radahn-spear",
+            kind: ER.ItemKind.AMMUNITION,
+            name: "Radahn's Spear",
+            description: "Grande flecha imbuída com gravidade.",
+            maxStack: 99,
+            runeValue: 800,
+            baseDamage: 65,
+            category: ER.AmmunitionCategory.GREATARROW,
+            damageType: ER.DamageType.PIERCE,
+            applications: [],
+          }),
+          new ER.FlaskCatalogEntry({
+            id: "wondrous-physick",
+            kind: ER.ItemKind.FLASK,
+            name: "Flask of Wondrous Physick",
+            description: "Frasco alquímico de lágrimas cristalizadas.",
+            maxStack: 1,
+            runeValue: 0,
+            flaskKind: ER.FlaskKind.WONDROUS_PHYSICK,
+            maxCharges: 1,
+            potencyMultiplier: 1.0,
+            baseHealAmount: 500,
+            baseFpRestoreAmount: 100,
+          }),
+          new ER.ExpendableCatalogEntry({
+            id: "preserving-boluses",
+            kind: ER.ItemKind.EXPENDABLE_CONSUMABLE,
+            name: "Preserving Boluses",
+            description: "Cura instantaneamente Scarlet Rot e Poison.",
+            maxStack: 10,
+            runeValue: 200,
+            consumableKind: ER.ExpendableKind.BOLUS,
+            curesStatusNames: ["Scarlet Rot", "Poison"],
+            applications: [],
+          }),
+          new ER.ExpendableCatalogEntry({
+            id: "blood-grease",
+            kind: ER.ItemKind.EXPENDABLE_CONSUMABLE,
+            name: "Blood Grease",
+            description: "Reveste a arma principal com acúmulo de Hemorrhage.",
+            maxStack: 10,
+            runeValue: 150,
+            consumableKind: ER.ExpendableKind.GREASE,
+            curesStatusNames: [],
+            applications: [new ER.StatusApplication(effects.hemorrhage, 35)],
+            durationTurns: 4,
+          }),
+          new ER.ExpendableCatalogEntry({
+            id: "kukri",
+            kind: ER.ItemKind.EXPENDABLE_CONSUMABLE,
+            name: "Kukri",
+            description: "Faca de arremesso pesada que provoca sangramento.",
+            maxStack: 30,
+            runeValue: 60,
+            consumableKind: ER.ExpendableKind.THROWING_KNIFE,
+            curesStatusNames: [],
+            applications: [new ER.StatusApplication(effects.hemorrhage, 45)],
+            scalingFactor: 0.75,
+          }),
+          new ER.ExpendableCatalogEntry({
+            id: "boiled-crab",
+            kind: ER.ItemKind.EXPENDABLE_CONSUMABLE,
+            name: "Boiled Crab",
+            description: "Iguaria que fortalece Endurance (+10) por 4 turnos.",
+            maxStack: 10,
+            runeValue: 600,
+            consumableKind: ER.ExpendableKind.CURED_MEAT,
+            curesStatusNames: [],
+            applications: [],
+            durationTurns: 4,
+            modifier: new ER.Modifier(
+              "Boiled Crab",
+              new Map([[ER.AttributeName.ENDURANCE, 10]]),
+              new Map(),
+              4,
+            ),
+          }),
+          new ER.ExpendableCatalogEntry({
+            id: "cuckoo-glintstone",
+            kind: ER.ItemKind.EXPENDABLE_CONSUMABLE,
+            name: "Cuckoo Glintstone",
+            description: "Fragmento mágico de Raya Lucaria com dano gélido.",
+            maxStack: 10,
+            runeValue: 300,
+            consumableKind: ER.ExpendableKind.GLINTSTONE_TOOL,
+            curesStatusNames: [],
+            applications: [new ER.StatusApplication(effects.frostbite, 30)],
+            projectileCount: 3,
+            cost: new ER.ResourceCost(0, 12),
+          }),
+          new ER.ReusableCatalogEntry({
+            id: "rot-pot",
+            kind: ER.ItemKind.REUSABLE_CONSUMABLE,
+            name: "Rot Pot",
+            description: "Pote rachado repleto de podridão escarlate de Aeonia.",
+            maxStack: 10,
+            runeValue: 400,
+            consumableKind: ER.ReusableKind.THROWING_POT,
+            cost: new ER.ResourceCost(10, 0),
+            applications: [new ER.StatusApplication(effects.scarletRot, 95)],
+            containerTier: "Cracked Pot",
+            maxCharges: 3,
+            requiresResting: true,
+          }),
+          new ER.ReusableCatalogEntry({
+            id: "spark-aromatic",
+            kind: ER.ItemKind.REUSABLE_CONSUMABLE,
+            name: "Spark Aromatic",
+            description: "Perfume explosivo dos Perfumistas de Leyndell.",
+            maxStack: 10,
+            runeValue: 500,
+            consumableKind: ER.ReusableKind.PERFUME,
+            cost: new ER.ResourceCost(8, 15),
+            applications: [new ER.StatusApplication(effects.poison, 40)],
+            areaRadius: 6,
+            maxCharges: 2,
+            requiresResting: true,
+          }),
+          new ER.ReusableCatalogEntry({
+            id: "regal-omen-bairn",
+            kind: ER.ItemKind.REUSABLE_CONSUMABLE,
+            name: "Regal Omen Bairn",
+            description: "Efígie de Morgott que libera espíritos vingativos.",
+            maxStack: 1,
+            runeValue: 3000,
+            consumableKind: ER.ReusableKind.REUSABLE_TOOL,
+            cost: new ER.ResourceCost(5, 25),
+            applications: [new ER.StatusApplication(effects.destinedDeath, 35)],
+            cooldownTurns: 2,
+            areaRadius: 8,
+            requiresResting: false,
+          }),
+          new ER.CraftingMaterialCatalogEntry({
+            id: "aeonian-butterfly",
+            kind: ER.ItemKind.CRAFTING_MATERIAL,
+            name: "Aeonian Butterfly",
+            description: "Borboleta nascida da flor da Deusa da Podridão.",
+            maxStack: 99,
+            runeValue: 150,
+            materialKind: ER.CraftingMaterialKind.FAUNA,
+            rarityTier: 3,
+          }),
+          new ER.CrystalTearCatalogEntry({
+            id: "thorny-cracked-tear",
+            kind: ER.ItemKind.CRYSTAL_TEAR,
+            name: "Thorny Cracked Tear",
+            description: "Lágrima que eleva Força (+10) e Destreza (+10).",
+            maxStack: 1,
+            runeValue: 0,
+            modifier: new ER.Modifier(
+              "Thorny Cracked Tear",
+              new Map([
+                [ER.AttributeName.STRENGTH, 10],
+                [ER.AttributeName.DEXTERITY, 10],
+              ]),
+              new Map(),
+              5,
+            ),
+          }),
+          new ER.UpgradeMaterialCatalogEntry({
+            id: "somber-ancient-stone",
+            kind: ER.ItemKind.UPGRADE_MATERIAL,
+            name: "Somber Ancient Dragon Smithing Stone",
+            description: "Escama de Placidusax que distorce o tempo para matar deuses.",
+            maxStack: 99,
+            runeValue: 5000,
+            category: ER.UpgradeCategory.SMITHING_STONE,
+            tier: 10,
+            isFinal: true,
+            trackKind: ER.TrackKind.SOMBER,
+          }),
+          new ER.SpiritAshCatalogEntry({
+            id: "mimic-tear-ash",
+            kind: ER.ItemKind.SPIRIT_ASH,
+            name: "Mimic Tear Ashes",
+            description: "Cinzas da lágrima imitadora de Nokron.",
+            maxStack: 1,
+            runeValue: 6000,
+            template: mimicTemplate,
+            summonCost: new ER.ResourceCost(0, 45),
+          }),
+          new ER.AshOfWarCatalogEntry({
+            id: "aow-seppuku",
+            kind: ER.ItemKind.ASH_OF_WAR,
+            name: "Ash of War: Seppuku",
+            description: "Arte proibida da Terra dos Juncos.",
+            maxStack: 1,
+            runeValue: 2500,
+            grantsAffinity: "Blood",
+            skill: new ER.Skill("Seppuku", 1.85, new ER.ResourceCost(15, 20), [
+              new ER.StatusApplication(effects.hemorrhage, 85),
+            ]),
+          }),
+          new ER.KeyItemCatalogEntry({
+            id: "radahn-great-rune",
+            kind: ER.ItemKind.KEY_ITEM,
+            name: "Radahn's Great Rune",
+            description: "Grande Runa que queima para resistir à podridão.",
+            maxStack: 1,
+            runeValue: 0,
+            category: ER.KeyItemCategory.GREAT_RUNE,
+            runeYield: 40000,
+            isRestored: true,
+            modifier: new ER.Modifier(
+              "Radahn's Great Rune",
+              new Map([
+                [ER.AttributeName.VIGOR, 8],
+                [ER.AttributeName.MIND, 8],
+                [ER.AttributeName.ENDURANCE, 8],
+              ]),
+              new Map(),
+            ),
+            unlocks: [
+              new ER.RecipeUnlock("rot-pot-recipe"),
+              new ER.InfusionUnlock("Blood"),
+              new ER.StockUnlock("preserving-boluses"),
+            ],
+          }),
+        ]);
+
+        return factory;
+      }
+
+      function forgeWeaponToMaxSomber(weapon, payer) {
+        for (let tier = 1; tier <= 10; tier++) {
+          const stone = new ER.UpgradeMaterial({
+            id: `somber-${tier}`,
+            kind: ER.ItemKind.UPGRADE_MATERIAL,
+            name: tier === 10 ? "Somber Ancient Dragon Smithing Stone" : `Somber Smithing Stone [${tier}]`,
+            description: "Pedra de forja sombria.",
+            maxStack: 99,
+            runeValue: 100 * tier,
+            category: ER.UpgradeCategory.SMITHING_STONE,
+            tier,
+            isFinal: tier === 10,
+            trackKind: ER.TrackKind.SOMBER,
+          });
+          payer.inventory.add(stone, 1);
+          stone.enhance(weapon, payer);
+        }
+      }
+
+      function showSoulsBanner(title, subtitle = "") {
+        const overlay = document.getElementById("souls-banner");
+        document.getElementById("souls-banner-title").textContent = title;
+        document.getElementById("souls-banner-sub").textContent = subtitle;
+        overlay.classList.add("visible");
+        setTimeout(() => overlay.classList.remove("visible"), 2600);
+      }
+
+      function pulseCard(cardId, className) {
+        const el = document.getElementById(cardId);
+        if (!el) return;
+        el.classList.remove(className);
+        void el.offsetWidth;
+        el.classList.add(className);
+        setTimeout(() => el.classList.remove(className), 650);
+      }
+
+      // =========================================================================
+      // PART 1: INTERACTIVE & AUTO BOSS ARENA (REAL TYPESCRIPT ENGINE)
+      // =========================================================================
+      let arenaState = null;
+      let autoDuelTimer = null;
+
+      function appendArenaLog(text, type = "") {
+        const logEl = document.getElementById("arena-log");
+        const entry = document.createElement("div");
+        entry.className = `log-entry ${type}`;
+        entry.textContent = text;
+        logEl.appendChild(entry);
+        logEl.scrollTop = logEl.scrollHeight;
+      }
+
+      function initArenaEncounter(bossKey = "malenia") {
+        if (autoDuelTimer) {
+          clearInterval(autoDuelTimer);
+          autoDuelTimer = null;
+          document.getElementById("btn-auto-duel").textContent = "▶ Simular Duelo Completo";
+        }
+
+        const { registry, effects } = createStatusSuite();
+        const itemFactory = buildFullItemFactory(registry, effects);
+        const rng = new ER.SeededRandomGenerator(20220225);
+
+        const tarnishedFaction = new ER.Faction("Tarnished");
+        const bossFaction = new ER.Faction("Shardbearers", [tarnishedFaction]);
+        tarnishedFaction.addHostile(bossFaction);
+
+        // Create Tarnished via MortalFactory
+        const mortalFactory = new ER.MortalFactory();
+        const hero = mortalFactory.createBeing(ER.MortalVariant.HUMAN);
+        hero.name = "Tarnished of No Renown";
+        hero.origin = "Land of Reeds";
+        hero.isTarnished = true;
+        hero.graceSight = true;
+        hero.faction = tarnishedFaction;
+        hero.baseAttributes.vigor = 50;
+        hero.baseAttributes.mind = 35;
+        hero.baseAttributes.endurance = 40;
+        hero.baseAttributes.strength = 35;
+        hero.baseAttributes.dexterity = 55;
+        hero.baseAttributes.intelligence = 35;
+        hero.baseAttributes.faith = 40;
+        hero.baseAttributes.arcane = 50;
+        hero.vitals.maxHp = 1600;
+        hero.vitals.currentHp = 1600;
+        hero.vitals.maxFp = 200;
+        hero.vitals.currentFp = 200;
+        hero.vitals.maxStamina = 160;
+        hero.vitals.currentStamina = 160;
+        hero.wallet.add(250000);
+
+        // Equip Armor, Talisman, +10 God-Slaying Katana, and Erdtree Seal
+        const malikethArmor = itemFactory.createItem("maliketh-armor");
+        const bloodTalisman = itemFactory.createItem("lord-of-blood-exultation");
+        const erdtreeSeal = itemFactory.createItem("erdtree-seal");
+        const seppukuItem = itemFactory.createItem("aow-seppuku");
+        const katanaTemplate = itemFactory.createItem("rivers-of-blood");
+
+        const katana = new ER.MeleeWeapon({
+          id: katanaTemplate.id,
+          kind: katanaTemplate.kind,
+          name: katanaTemplate.name,
+          description: katanaTemplate.description,
+          maxStack: 1,
+          runeValue: 8000,
+          reach: 2.3,
+          canTwoHand: true,
+          twoHandedStrengthMultiplier: 1.5,
+          category: ER.MeleeWeaponCategory.KATANA,
+          track: new ER.SomberForgeTrack(),
+          baseUpgradeRuneCost: 300,
+          scaling: katanaTemplate.scaling,
+          baseCost: katanaTemplate.baseCost,
+          basePhysicalDamage: 128,
+          equips: seppukuItem.skill,
+        });
+        forgeWeaponToMaxSomber(katana, hero);
+
+        hero.loadout.equip(malikethArmor);
+        hero.loadout.equip(bloodTalisman);
+        hero.loadout.equip(katana);
+        hero.loadout.equip(erdtreeSeal);
+        hero.vitals.recalculateMaxPoise(hero.loadout);
+
+        const adulaMoonblade = new ER.Sorcery(
+          "Adula's Moonblade",
+          155,
+          2,
+          ER.DamageType.MAGIC,
+          new ER.ResourceCost(12, 26),
+          [new ER.StatusApplication(effects.frostbite, 55)],
+          "Carian",
+        );
+        const blackBladeIncant = new ER.Incantation(
+          "Maliketh's Black Blade",
+          170,
+          2,
+          ER.DamageType.HOLY,
+          new ER.ResourceCost(18, 35),
+          [new ER.StatusApplication(effects.destinedDeath, 50)],
+          "Erdtree",
+        );
+        hero.loadout.memorizedSpells.push(adulaMoonblade, blackBladeIncant);
+
+        hero.combatStrategy = new ER.CompositeStrategy(
+          [
+            new ER.WeightedOption(3, new ER.LightAttackStrategy(1.15)),
+            new ER.WeightedOption(2, new ER.HeavyAttackStrategy(1.4, 30)),
+            new ER.WeightedOption(3, new ER.WeaponArtStrategy()),
+          ],
+          rng,
+        );
+
+        // Consumables & Summon
+        const crimsonFlask = new ER.CrimsonFlask(650, 6, 1.3);
+        const ceruleanFlask = new ER.CeruleanFlask(150, 4, 1.3);
+        const bloodGrease = itemFactory.createItem("blood-grease");
+        const rotPot = itemFactory.createItem("rot-pot");
+        const mimicAsh = itemFactory.createItem("mimic-tear-ash");
+        hero.inventory.add(bloodGrease, 3);
+
+        // Create Boss via Factories
+        const divinityFactory = new ER.DivinityFactory();
+        const dragonFactory = new ER.DragonFactory();
+        let boss;
+        let bossRole = "Demigod · Shardbearer";
+        let bossWeaponLabel = "";
+
+        if (bossKey === "malenia") {
+          boss = divinityFactory.createBeing(ER.DivinityVariant.DEMIGOD);
+          boss.name = "Malenia, Blade of Miquella";
+          boss.domain = "Scarlet Rot";
+          boss.faction = bossFaction;
+          boss.baseAttributes.dexterity = 65;
+          boss.baseAttributes.vigor = 55;
+          boss.vitals.maxHp = 1850;
+          boss.vitals.currentHp = 1850;
+          boss.vitals.maxFp = 200;
+          boss.vitals.currentFp = 200;
+          boss.vitals.maxStamina = 180;
+          boss.vitals.currentStamina = 180;
+          boss.vitals.maxPoise = 65;
+          boss.vitals.currentPoise = 65;
+
+          const maleniaBlade = new ER.MeleeWeapon({
+            id: "hand-of-malenia",
+            kind: ER.ItemKind.MELEE_WEAPON,
+            name: "Hand of Malenia",
+            description: "Katana dourada de Malenia.",
+            maxStack: 1,
+            runeValue: 20000,
+            reach: 2.8,
+            canTwoHand: true,
+            twoHandedStrengthMultiplier: 1.5,
+            category: ER.MeleeWeaponCategory.KATANA,
+            track: new ER.SomberForgeTrack(),
+            basePhysicalDamage: 155,
+            scaling: new ER.ScalingProfile(new Map([[ER.AttributeName.DEXTERITY, ER.Grade.B]])),
+            baseCost: new ER.ResourceCost(18, 0),
+            equips: new ER.Skill("Waterfowl Dance", 1.65, new ER.ResourceCost(18, 20), [
+              new ER.StatusApplication(effects.scarletRot, 45),
+            ]),
+          });
+          boss.loadout.equip(maleniaBlade);
+          boss.combatStrategy = new ER.CompositeStrategy(
+            [
+              new ER.WeightedOption(3, new ER.LightAttackStrategy(1.15)),
+              new ER.WeightedOption(2, new ER.WeaponArtStrategy()),
+            ],
+            rng,
+          );
+          bossRole = "Demigod · Empyrean of Rot";
+          bossWeaponLabel = "Hand of Malenia · Waterfowl Dance";
+        } else if (bossKey === "radagon") {
+          boss = divinityFactory.createBeing(ER.DivinityVariant.DEMIGOD);
+          boss.name = "Radagon of the Golden Order";
+          boss.domain = "Golden Order";
+          boss.faction = bossFaction;
+          boss.baseAttributes.strength = 65;
+          boss.baseAttributes.faith = 70;
+          boss.vitals.maxHp = 1950;
+          boss.vitals.currentHp = 1950;
+          boss.vitals.maxFp = 200;
+          boss.vitals.currentFp = 200;
+          boss.vitals.maxStamina = 200;
+          boss.vitals.currentStamina = 200;
+          boss.vitals.maxPoise = 90;
+          boss.vitals.currentPoise = 90;
+
+          const hammer = new ER.MeleeWeapon({
+            id: "marika-hammer",
+            kind: ER.ItemKind.MELEE_WEAPON,
+            name: "Marika's Hammer",
+            description: "Martelo divino forjado na terra dos Numen.",
+            maxStack: 1,
+            runeValue: 30000,
+            reach: 2.3,
+            canTwoHand: true,
+            twoHandedStrengthMultiplier: 1.5,
+            category: ER.MeleeWeaponCategory.HAMMER,
+            basePhysicalDamage: 165,
+            scaling: new ER.ScalingProfile(
+              new Map([
+                [ER.AttributeName.STRENGTH, ER.Grade.B],
+                [ER.AttributeName.FAITH, ER.Grade.B],
+              ]),
+            ),
+            equips: new ER.Skill("Gold Breaker", 1.7, new ER.ResourceCost(18, 22), []),
+          });
+          boss.loadout.equip(hammer);
+          boss.combatStrategy = new ER.CompositeStrategy(
+            [
+              new ER.WeightedOption(3, new ER.LightAttackStrategy(1.2)),
+              new ER.WeightedOption(2, new ER.HeavyAttackStrategy(1.45, 32)),
+              new ER.WeightedOption(2, new ER.WeaponArtStrategy()),
+            ],
+            rng,
+          );
+          bossRole = "Consort of the Golden Order";
+          bossWeaponLabel = "Marika's Hammer · Gold Breaker";
+        } else if (bossKey === "radahn") {
+          boss = divinityFactory.createBeing(ER.DivinityVariant.DEMIGOD);
+          boss.name = "Starscourge Radahn";
+          boss.domain = "Gravity Magic";
+          boss.faction = bossFaction;
+          boss.baseAttributes.strength = 75;
+          boss.baseAttributes.intelligence = 55;
+          boss.vitals.maxHp = 2200;
+          boss.vitals.currentHp = 2200;
+          boss.vitals.maxFp = 200;
+          boss.vitals.currentFp = 200;
+          boss.vitals.maxStamina = 210;
+          boss.vitals.currentStamina = 210;
+          boss.vitals.maxPoise = 110;
+          boss.vitals.currentPoise = 110;
+
+          const greatswords = new ER.MeleeWeapon({
+            id: "starscourge-greatsword",
+            kind: ER.ItemKind.MELEE_WEAPON,
+            name: "Starscourge Greatsword",
+            description: "Espadas colossais gravadas com selos gravitacionais.",
+            maxStack: 1,
+            runeValue: 25000,
+            reach: 3.1,
+            canTwoHand: true,
+            twoHandedStrengthMultiplier: 1.5,
+            category: ER.MeleeWeaponCategory.COLOSSAL_SWORD,
+            basePhysicalDamage: 175,
+            scaling: new ER.ScalingProfile(
+              new Map([
+                [ER.AttributeName.STRENGTH, ER.Grade.B],
+                [ER.AttributeName.INTELLIGENCE, ER.Grade.D],
+              ]),
+            ),
+            equips: new ER.Skill("Starcaller Cry", 1.75, new ER.ResourceCost(20, 22), []),
+          });
+          boss.loadout.equip(greatswords);
+          boss.combatStrategy = new ER.CompositeStrategy(
+            [
+              new ER.WeightedOption(2, new ER.LightAttackStrategy(1.1)),
+              new ER.WeightedOption(3, new ER.HeavyAttackStrategy(1.5, 36)),
+              new ER.WeightedOption(2, new ER.WeaponArtStrategy()),
+            ],
+            rng,
+          );
+          bossRole = "Demigod · Conqueror of the Stars";
+          bossWeaponLabel = "Starscourge Greatsword · Starcaller Cry";
+        } else {
+          boss = dragonFactory.createBeing(ER.DragonVariant.ANCIENT_DRAGON);
+          boss.name = "Lichdragon Fortissax";
+          boss.element = ER.DamageType.LIGHTNING;
+          boss.lightningColor = "Death Lightning";
+          boss.faction = bossFaction;
+          boss.baseAttributes.faith = 68;
+          boss.baseAttributes.strength = 60;
+          boss.vitals.maxHp = 2050;
+          boss.vitals.currentHp = 2050;
+          boss.vitals.maxFp = 250;
+          boss.vitals.currentFp = 250;
+          boss.vitals.maxStamina = 200;
+          boss.vitals.currentStamina = 200;
+          boss.vitals.maxPoise = 95;
+          boss.vitals.currentPoise = 95;
+          boss.combatStrategy = new ER.BreathStrategy();
+          bossRole = "Ancient Dragon · Death Lightning";
+          bossWeaponLabel = "Red Lightning Breath · Gravel Scales";
+        }
+
+        // Attach real BeingObserver to stream live events
+        const lastHp = new WeakMap();
+        lastHp.set(hero.core, hero.vitals.currentHp);
+        lastHp.set(boss.core, boss.vitals.currentHp);
+
+        const arenaObserver = {
+          update(subject, event) {
+            const isHero = subject === hero.core;
+            const cardId = isHero ? "hero-card" : "boss-card";
+
+            if (event instanceof ER.DamagedEvent) {
+              const prev = lastHp.get(subject) ?? subject.vitals.maxHp;
+              const lost = Math.max(0, prev - subject.vitals.currentHp);
+              lastHp.set(subject, subject.vitals.currentHp);
+
+              const breakdown = [...event.packet.damages.entries()]
+                .map(([t, d]) => `${ER.DamageType[t]}: ${d}`)
+                .join(" | ");
+              const statuses = event.packet.statusApplications
+                .map((s) => `${s.effect.name} +${s.buildupAmount}`)
+                .join(", ");
+
+              appendArenaLog(
+                `⚔️ ${subject.name} sofreu ${lost} de dano [${breakdown}] (Poise -${event.packet.poiseDamage}${
+                  statuses ? ` · Status: ${statuses}` : ""
+                })`,
+                "damage",
+              );
+              pulseCard(cardId, "hit-shake");
+            } else if (event instanceof ER.PoiseBrokenEvent) {
+              appendArenaLog(`💥 POSTURA QUEBRADA! ${subject.name} foi atordoado!`, "poise");
+              pulseCard(cardId, "staggered-glow");
+            } else if (event instanceof ER.StateChangedEvent) {
+              appendArenaLog(
+                `🔄 Estado de ${subject.name}: ${event.from.constructor.name} ➔ ${event.to.constructor.name}`,
+                "poise",
+              );
+            } else if (event instanceof ER.FallenEvent) {
+              appendArenaLog(`💀 ${subject.name} tombou! Causa: ${event.cause}`, "victory");
+            }
+          },
+        };
+
+        hero.attach(arenaObserver);
+        boss.attach(arenaObserver);
+
+        arenaState = {
+          bossKey,
+          bossRole,
+          bossWeaponLabel,
+          hero,
+          boss,
+          activeBoss: boss,
+          katana,
+          crimsonFlask,
+          ceruleanFlask,
+          bloodGrease,
+          rotPot,
+          mimicAsh,
+          mimic: null,
+          effects,
+          rng,
+          arenaObserver,
+          lastHp,
+          turn: 0,
+          phase2Triggered: false,
+          finished: false,
+        };
+
+        document.getElementById("arena-log").innerHTML = "";
+        appendArenaLog(
+          `🕯️ Encontro iniciado no motor TypeScript: ${hero.name} vs ${boss.name} (HP ${boss.vitals.maxHp})`,
+        );
+        renderArena();
+      }
+
+      function checkBossPhaseTransition() {
+        const s = arenaState;
+        if (!s || s.phase2Triggered || s.activeBoss.vitals.currentHp <= 0) return;
+
+        if (
+          s.bossKey === "malenia" &&
+          s.activeBoss.vitals.currentHp <= s.activeBoss.vitals.maxHp * 0.55
+        ) {
+          s.phase2Triggered = true;
+          s.activeBoss.vitals.heal(550, 100);
+          s.lastHp.set(s.boss.core, s.activeBoss.vitals.currentHp);
+          s.boss.core.name = "Malenia, Goddess of Rot";
+          s.activeBoss = new ER.ApotheosisDecorator(
+            s.boss,
+            s.boss,
+            "Malenia, Goddess of Rot",
+            1.25,
+            [new ER.WeightedOption(2, new ER.HeavyAttackStrategy(1.6, 32))],
+          );
+          s.bossRole = "Goddess of Rot · Ascended Form";
+          s.bossWeaponLabel = "Scarlet Aeonia · 1.25x Attributes";
+          appendArenaLog(
+            `🌺 FASE 2: "Wait... The scarlet bloom flowers once more..." — Malenia ascendeu como Goddess of Rot (+550 HP)!`,
+            "phase",
+          );
+          showSoulsBanner("GODDESS OF ROT", "THE SCARLET BLOOM FLOWERS ONCE MORE");
+        } else if (
+          s.bossKey === "radagon" &&
+          s.activeBoss.vitals.currentHp <= s.activeBoss.vitals.maxHp * 0.55
+        ) {
+          s.phase2Triggered = true;
+          s.activeBoss.vitals.heal(750, 100);
+          s.lastHp.set(s.boss.core, s.activeBoss.vitals.currentHp);
+          s.boss.core.name = "Elden Beast";
+          s.activeBoss = new ER.OuterGodAvatarDecorator(
+            s.boss,
+            s.boss,
+            new ER.StatusApplication(s.effects.destinedDeath, 35),
+          );
+          s.bossRole = "Vassal Beast of the Greater Will";
+          s.bossWeaponLabel = "Cosmic Incarnation · Emana Destined Death";
+          appendArenaLog(
+            `🌌 FASE 2: A Vontade Maior manifesta sua encarnação cósmica: THE ELDEN BEAST (+750 HP)!`,
+            "phase",
+          );
+          showSoulsBanner("THE ELDEN BEAST", "VASSAL OF THE GREATER WILL");
+        }
+      }
+
+      function resolveTurn(playerAction = null) {
+        const s = arenaState;
+        if (!s || s.finished) return;
+
+        s.turn += 1;
+        appendArenaLog(`─── Turno ${s.turn} ─────────────────────────────────────────────────`);
+
+        // 1. Hero Turn
+        if (playerAction === null) {
+          s.hero.executeTurn(s.activeBoss);
+        } else {
+          s.hero.prepare();
+          if (!s.hero.state.canAct()) {
+            appendArenaLog(`⏳ ${s.hero.name} está atordoado e não pode agir neste turno.`, "poise");
+          } else {
+            let cmd = null;
+            if (playerAction === "light") {
+              cmd = new ER.LightAttackStrategy(1.15).selectAction(s.hero, s.activeBoss);
+            } else if (playerAction === "heavy") {
+              cmd = new ER.HeavyAttackStrategy(1.4, 30).selectAction(s.hero, s.activeBoss);
+            } else if (playerAction === "art") {
+              cmd = new ER.WeaponArtStrategy().selectAction(s.hero, s.activeBoss);
+            } else if (playerAction === "sorcery") {
+              cmd = new ER.SorceryStrategy().selectAction(s.hero, s.activeBoss);
+            } else if (playerAction === "incantation") {
+              cmd = new ER.IncantationStrategy().selectAction(s.hero, s.activeBoss);
+            } else if (playerAction === "crimson") {
+              cmd = new ER.UseConsumableCommand(s.crimsonFlask, s.hero);
+              appendArenaLog(`🍷 ${s.hero.name} bebeu Crimson Flask! HP restaurado.`);
+            } else if (playerAction === "cerulean") {
+              cmd = new ER.UseConsumableCommand(s.ceruleanFlask, s.hero);
+              appendArenaLog(`🧪 ${s.hero.name} bebeu Cerulean Flask! FP restaurado.`);
+            } else if (playerAction === "grease") {
+              cmd = new ER.UseConsumableCommand(s.bloodGrease, s.hero);
+              appendArenaLog(`🔥 ${s.hero.name} aplicou Blood Grease na lâmina (+35 Hemorrhage por 4 turnos).`);
+            } else if (playerAction === "rotpot") {
+              cmd = new ER.UseConsumableCommand(s.rotPot, s.activeBoss);
+              appendArenaLog(`🏺 ${s.hero.name} arremessou Rot Pot (+95 Scarlet Rot buildup)!`);
+            } else if (playerAction === "summon" && !s.mimic) {
+              if (s.hero.vitals.spendCost(s.mimicAsh.summonCost)) {
+                const spiritFactory = new ER.SpiritFactory();
+                s.mimic = s.mimicAsh.materialize(spiritFactory);
+                s.mimic.name = "Mimic Tear +10";
+                s.mimic.faction = s.hero.faction;
+                s.mimic.loadout.equip(s.katana);
+                s.mimic.combatStrategy = new ER.CompositeStrategy(
+                  [new ER.WeightedOption(1, new ER.LightAttackStrategy(1.0))],
+                  s.rng,
+                );
+                s.mimic.attach(s.arenaObserver);
+                s.lastHp.set(s.mimic.core, s.mimic.vitals.currentHp);
+                appendArenaLog(`🪞 ${s.mimic.name} foi invocado e lutará ao lado do Maculado!`, "phase");
+              }
+            }
+
+            if (cmd) {
+              const res = cmd.execute(s.hero, s.activeBoss);
+              for (const eff of res.effects) {
+                eff.apply(s.hero, s.activeBoss);
+              }
+            }
+          }
+          s.hero.recover();
+        }
+
+        // Check mid-fight Phase 2 transformation
+        checkBossPhaseTransition();
+
+        // 2. Allied Mimic Tear Turn
+        if (s.mimic && s.mimic.vitals.currentHp > 0 && s.activeBoss.vitals.currentHp > 0) {
+          s.mimic.executeTurn(s.activeBoss);
+          checkBossPhaseTransition();
+        }
+
+        // 3. Boss Turn
+        if (s.activeBoss.vitals.currentHp > 0 && s.hero.vitals.currentHp > 0) {
+          s.activeBoss.executeTurn(s.hero);
+        }
+
+        // 4. Check Victory / Defeat
+        if (s.activeBoss.vitals.currentHp <= 0) {
+          s.finished = true;
+          const bannerTitle = s.bossKey === "radagon" ? "GOD SLAIN" : "DEMIGOD FELLED";
+          appendArenaLog(`🏆 VITÓRIA! ${s.activeBoss.name} foi derrotado!`, "victory");
+          showSoulsBanner(bannerTitle, s.activeBoss.name.toUpperCase());
+        } else if (s.hero.vitals.currentHp <= 0) {
+          s.finished = true;
+          appendArenaLog(`💀 YOU DIED — ${s.hero.name} tombou diante de ${s.activeBoss.name}.`, "damage");
+          showSoulsBanner("YOU DIED", s.activeBoss.name.toUpperCase());
+        }
+
+        if (s.finished && autoDuelTimer) {
+          clearInterval(autoDuelTimer);
+          autoDuelTimer = null;
+          document.getElementById("btn-auto-duel").textContent = "▶ Simular Duelo Completo";
+        }
+
+        renderArena();
+      }
+
+      function renderAttributes(containerId, attrs) {
+        const el = document.getElementById(containerId);
+        const list = [
+          ["VIG", attrs.vigor],
+          ["MND", attrs.mind],
+          ["END", attrs.endurance],
+          ["STR", attrs.strength],
+          ["DEX", attrs.dexterity],
+          ["INT", attrs.intelligence],
+          ["FAI", attrs.faith],
+          ["ARC", attrs.arcane],
+        ];
+        el.innerHTML = list
+          .map(([k, v]) => `<div class="attr-cell"><span>${k}</span><strong>${v}</strong></div>`)
+          .join("");
+      }
+
+      function renderArena() {
+        const s = arenaState;
+        if (!s) return;
+
+        // Hero HUD
+        document.getElementById("hero-name").textContent = s.hero.name;
+        const heroStateName = s.hero.state.constructor.name;
+        const heroBadge = document.getElementById("hero-state-badge");
+        heroBadge.textContent = heroStateName;
+        heroBadge.className = `state-badge ${
+          heroStateName === "StaggeredState" ? "staggered" : heroStateName === "FallenState" ? "fallen" : ""
+        }`;
+
+        const hv = s.hero.vitals;
+        document.getElementById("hero-hp-text").textContent = `${hv.currentHp} / ${hv.maxHp}`;
+        document.getElementById("hero-hp-bar").style.width = `${(hv.currentHp / Math.max(1, hv.maxHp)) * 100}%`;
+        document.getElementById("hero-fp-text").textContent = `${hv.currentFp}/${hv.maxFp}`;
+        document.getElementById("hero-fp-bar").style.width = `${(hv.currentFp / Math.max(1, hv.maxFp)) * 100}%`;
+        document.getElementById("hero-stamina-text").textContent = `${Math.floor(hv.currentStamina)}/${hv.maxStamina}`;
+        document.getElementById("hero-stamina-bar").style.width = `${(hv.currentStamina / Math.max(1, hv.maxStamina)) * 100}%`;
+        document.getElementById("hero-poise-text").textContent = `${hv.currentPoise}/${hv.maxPoise}`;
+        document.getElementById("hero-poise-bar").style.width = `${(hv.currentPoise / Math.max(1, hv.maxPoise)) * 100}%`;
+
+        renderAttributes("hero-attrs", s.hero.effectiveAttributes);
+
+        const heroTags = [
+          `<span class="tag godslaying">⚡ ${s.katana.name} +${s.katana.progress.level} (God-Slaying)</span>`,
+          ...s.hero.activeModifiers.map((m) => `<span class="tag">✨ ${m.name} (${m.remainingTurns ?? "∞"}t)</span>`),
+        ];
+        if (s.mimic && s.mimic.vitals.currentHp > 0) {
+          heroTags.push(
+            `<span class="tag ally-badge">🪞 ${s.mimic.name} (HP ${s.mimic.vitals.currentHp}/${s.mimic.vitals.maxHp})</span>`,
+          );
+        }
+        document.getElementById("hero-tags").innerHTML = heroTags.join("");
+
+        // Boss HUD
+        document.getElementById("boss-role").textContent = s.bossRole;
+        document.getElementById("boss-name").textContent = s.activeBoss.name;
+        document.getElementById("boss-weapon-meta").textContent = s.bossWeaponLabel;
+
+        const bossStateName = s.boss.state.constructor.name;
+        const bossBadge = document.getElementById("boss-state-badge");
+        bossBadge.textContent = bossStateName;
+        bossBadge.className = `state-badge ${
+          bossStateName === "StaggeredState" ? "staggered" : bossStateName === "FallenState" ? "fallen" : ""
+        }`;
+
+        const bv = s.activeBoss.vitals;
+        document.getElementById("boss-hp-text").textContent = `${bv.currentHp} / ${bv.maxHp}`;
+        document.getElementById("boss-hp-bar").style.width = `${(bv.currentHp / Math.max(1, bv.maxHp)) * 100}%`;
+        document.getElementById("boss-fp-text").textContent = `${bv.currentFp}/${bv.maxFp}`;
+        document.getElementById("boss-fp-bar").style.width = `${(bv.currentFp / Math.max(1, bv.maxFp)) * 100}%`;
+        document.getElementById("boss-stamina-text").textContent = `${Math.floor(bv.currentStamina)}/${bv.maxStamina}`;
+        document.getElementById("boss-stamina-bar").style.width = `${(bv.currentStamina / Math.max(1, bv.maxStamina)) * 100}%`;
+        document.getElementById("boss-poise-text").textContent = `${bv.currentPoise}/${bv.maxPoise}`;
+        document.getElementById("boss-poise-bar").style.width = `${(bv.currentPoise / Math.max(1, bv.maxPoise)) * 100}%`;
+
+        renderAttributes("boss-attrs", s.activeBoss.effectiveAttributes);
+
+        const bossTags = [
+          `<span class="tag">${s.boss.domain || "Ancient Power"}</span>`,
+          ...s.boss.activeModifiers.map((m) => `<span class="tag status-active">🔥 ${m.name} (${m.remainingTurns ?? "∞"}t)</span>`),
+        ];
+        document.getElementById("boss-tags").innerHTML = bossTags.join("");
+
+        // Command buttons state
+        document.getElementById("turn-counter").textContent = s.finished
+          ? `Encerrado no Turno ${s.turn}`
+          : `Turno ${s.turn} · Sua vez de agir`;
+
+        document.getElementById("cmd-crimson-sub").textContent =
+          `Restaura HP · Cargas: ${s.crimsonFlask.charges}/${s.crimsonFlask.maxCharges}`;
+        document.getElementById("cmd-cerulean-sub").textContent =
+          `Restaura FP · Cargas: ${s.ceruleanFlask.charges}/${s.ceruleanFlask.maxCharges}`;
+        document.getElementById("cmd-rotpot-sub").textContent =
+          `+95 Scarlet Rot · Cargas: ${s.rotPot.charges}/${s.rotPot.maxCharges}`;
+        document.getElementById("cmd-summon-sub").textContent = s.mimic
+          ? "Mimic Tear já invocado"
+          : "Custo: 45 FP · Aliado em combate";
+
+        document.querySelectorAll("#player-commands .cmd-btn").forEach((btn) => {
+          const act = btn.dataset.action;
+          let disabled = s.finished;
+          if (act === "crimson" && s.crimsonFlask.charges <= 0) disabled = true;
+          if (act === "cerulean" && s.ceruleanFlask.charges <= 0) disabled = true;
+          if (act === "rotpot" && s.rotPot.charges <= 0) disabled = true;
+          if (act === "grease" && !s.hero.inventory.has(s.bloodGrease, 1)) disabled = true;
+          if (act === "summon" && (s.mimic !== null || hv.currentFp < 45)) disabled = true;
+          if (act === "art" && (hv.currentFp < 20 || hv.currentStamina < 15)) disabled = true;
+          if (act === "sorcery" && (hv.currentFp < 26 || hv.currentStamina < 12)) disabled = true;
+          if (act === "incantation" && (hv.currentFp < 35 || hv.currentStamina < 18)) disabled = true;
+          btn.disabled = disabled;
+        });
+
+        document.getElementById("hud-runes").textContent = s.hero.wallet.runes.toLocaleString("pt-BR");
+      }
+
+      // Wire Arena Controls
+      document.querySelectorAll("#encounter-selector .encounter-pill").forEach((pill) => {
+        pill.addEventListener("click", () => {
+          document
+            .querySelectorAll("#encounter-selector .encounter-pill")
+            .forEach((p) => p.classList.remove("active"));
+          pill.classList.add("active");
+          initArenaEncounter(pill.dataset.boss);
+        });
+      });
+
+      document.getElementById("btn-step-turn").addEventListener("click", () => resolveTurn(null));
+      document.getElementById("btn-reset-duel").addEventListener("click", () => {
+        const activeBoss = document.querySelector("#encounter-selector .encounter-pill.active")?.dataset.boss ?? "malenia";
+        initArenaEncounter(activeBoss);
+      });
+
+      document.getElementById("btn-auto-duel").addEventListener("click", (e) => {
+        if (autoDuelTimer) {
+          clearInterval(autoDuelTimer);
+          autoDuelTimer = null;
+          e.currentTarget.textContent = "▶ Simular Duelo Completo";
+          return;
+        }
+        if (arenaState?.finished) {
+          const activeBoss = document.querySelector("#encounter-selector .encounter-pill.active")?.dataset.boss ?? "malenia";
+          initArenaEncounter(activeBoss);
+        }
+        e.currentTarget.textContent = "⏸ Pausar Simulação";
+        resolveTurn(null);
+        autoDuelTimer = setInterval(() => {
+          if (!arenaState || arenaState.finished) {
+            clearInterval(autoDuelTimer);
+            autoDuelTimer = null;
+            document.getElementById("btn-auto-duel").textContent = "▶ Simular Duelo Completo";
+            return;
+          }
+          resolveTurn(null);
+        }, 680);
+      });
+
+      document.querySelectorAll("#player-commands .cmd-btn").forEach((btn) => {
+        btn.addEventListener("click", () => resolveTurn(btn.dataset.action));
+      });
+
+      document.getElementById("btn-clear-log").addEventListener("click", () => {
+        document.getElementById("arena-log").innerHTML = "";
+      });
+
+      // =========================================================================
+      // PART 2: 5-ACT CHRONICLE & INTERACTIVE SMITHING FORGE TESTER
+      // =========================================================================
+      let forgeDemoState = null;
+
+      function initForgeDemo() {
+        const { registry, effects } = createStatusSuite();
+        const itemFactory = buildFullItemFactory(registry, effects);
+        const mortalFactory = new ER.MortalFactory();
+        const divinityFactory = new ER.DivinityFactory();
+
+        const smithTarnished = mortalFactory.createBeing(ER.MortalVariant.HUMAN);
+        smithTarnished.name = "Tarnished of No Renown";
+        smithTarnished.baseAttributes.dexterity = 55;
+        smithTarnished.baseAttributes.arcane = 50;
+        smithTarnished.wallet.add(100000);
+
+        const katanaBase = itemFactory.createItem("rivers-of-blood");
+        const blade = new ER.MeleeWeapon({
+          id: katanaBase.id,
+          kind: katanaBase.kind,
+          name: katanaBase.name,
+          description: katanaBase.description,
+          maxStack: 1,
+          runeValue: 8000,
+          reach: 2.3,
+          canTwoHand: true,
+          twoHandedStrengthMultiplier: 1.5,
+          category: ER.MeleeWeaponCategory.KATANA,
+          track: new ER.SomberForgeTrack(),
+          baseUpgradeRuneCost: 300,
+          scaling: katanaBase.scaling,
+          baseCost: katanaBase.baseCost,
+          basePhysicalDamage: 130,
+        });
+
+        const godrick = divinityFactory.createBeing(ER.DivinityVariant.DEMIGOD);
+        godrick.name = "Godrick the Grafted";
+        godrick.vitals.maxHp = 1200;
+        godrick.vitals.currentHp = 1200;
+
+        forgeDemoState = { smithTarnished, blade, godrick };
+        updateForgeText("Pronto na bigorna de Hewg.");
+      }
+
+      function updateForgeText(lastNote) {
+        const { blade, godrick } = forgeDemoState;
+        const lvl = blade.progress.level;
+        const isGodSlaying = blade.upgradeState instanceof ER.GodSlayingState;
+        document.getElementById("forge-status-text").textContent =
+          `${blade.name} +${lvl} (${isGodSlaying ? "God-Slaying Ativo" : "Arma Mortal"}) · HP de ${godrick.name}: ${godrick.vitals.currentHp}/${godrick.vitals.maxHp} · ${lastNote}`;
+      }
+
+      document.getElementById("btn-forge-strike").addEventListener("click", () => {
+        const { smithTarnished, blade, godrick } = forgeDemoState;
+        if (godrick.vitals.currentHp <= 0) {
+          godrick.vitals.currentHp = godrick.vitals.maxHp;
+        }
+        const before = godrick.vitals.currentHp;
+        const packet = blade.calculateDamage(smithTarnished.effectiveAttributes);
+        godrick.receiveDamage(packet);
+        const dealt = before - godrick.vitals.currentHp;
+        if (dealt === 0) {
+          updateForgeText(`Golpe mortal (${packet.totalDamage} bruto) ANULADO pela imunidade divina!`);
+        } else {
+          updateForgeText(`Golpe God-Slaying causou ${dealt} de dano real ao Semideus!`);
+          if (godrick.vitals.currentHp <= 0) {
+            showSoulsBanner("DEMIGOD FELLED", "GODRICK THE GRAFTED");
+          }
+        }
+      });
+
+      document.getElementById("btn-forge-upgrade").addEventListener("click", () => {
+        const { smithTarnished, blade } = forgeDemoState;
+        if (blade.progress.level >= 10) {
+          updateForgeText("A arma já atingiu o nível máximo +10!");
+          return;
+        }
+        const nextTier = blade.progress.level + 1;
+        const stone = new ER.UpgradeMaterial({
+          id: `somber-${nextTier}`,
+          kind: ER.ItemKind.UPGRADE_MATERIAL,
+          name: nextTier === 10 ? "Somber Ancient Dragon Smithing Stone" : `Somber Smithing Stone [${nextTier}]`,
+          description: "Pedra de forja sombria.",
+          maxStack: 99,
+          runeValue: 100 * nextTier,
+          category: ER.UpgradeCategory.SMITHING_STONE,
+          tier: nextTier,
+          isFinal: nextTier === 10,
+          trackKind: ER.TrackKind.SOMBER,
+        });
+        smithTarnished.inventory.add(stone, 1);
+        stone.enhance(blade, smithTarnished);
+        updateForgeText(
+          nextTier === 10
+            ? "Forjada até +10! Propriedade God-Slaying despertada!"
+            : `Aprimorada para +${blade.progress.level} com ${stone.name}.`,
+        );
+      });
+
+      document.getElementById("btn-forge-reset").addEventListener("click", () => initForgeDemo());
+
+      // 5-Act Real Execution Engine
+      const ACT_TITLES = [
+        "Prólogo — Leis Cósmicas & Catálogo (16 Tipos de Item)",
+        "Ato I — A Era da Térvore & Ordem Áurea",
+        "Ato II — O Segredo de Hewg: Mortal vs. God-Slaying",
+        "Ato III — Linhagens das Terras Intermédias & 8 Status",
+        "Ato IV — Haligtree: Malenia, Deusa da Podridão",
+        "Ato V & Epílogo — Radagon, Elden Beast & Era das Estrelas",
+      ];
+
+      let currentActIndex = 0;
+
+      function executeActInTypeScript(actIdx) {
+        const lines = [];
+        const log = (msg = "") => lines.push(msg);
+
+        const { registry, effects } = createStatusSuite();
+        const itemFactory = buildFullItemFactory(registry, effects);
+        const divinityFactory = new ER.DivinityFactory();
+        const beastFactory = new ER.BeastFactory();
+        const mortalFactory = new ER.MortalFactory();
+        const dragonFactory = new ER.DragonFactory();
+        const undeadFactory = new ER.UndeadFactory();
+        const constructFactory = new ER.ConstructFactory();
+        const emissaryFactory = new ER.EmissaryFactory();
+        const spiritFactory = new ER.SpiritFactory();
+        const rng = new ER.SeededRandomGenerator(20220225);
+
+        if (actIdx === 0) {
+          const catalogIds = [
+            "rivers-of-blood",
+            "hand-of-malenia",
+            "lion-greatbow",
+            "erdtree-seal",
+            "fingerprint-shield",
+            "maliketh-armor",
+            "lord-of-blood-exultation",
+            "radahn-spear",
+            "wondrous-physick",
+            "preserving-boluses",
+            "blood-grease",
+            "kukri",
+            "boiled-crab",
+            "cuckoo-glintstone",
+            "rot-pot",
+            "spark-aromatic",
+            "regal-omen-bairn",
+            "aeonian-butterfly",
+            "thorny-cracked-tear",
+            "somber-ancient-stone",
+            "mimic-tear-ash",
+            "aow-seppuku",
+            "radahn-great-rune",
+          ];
+          const items = catalogIds.map((id) => itemFactory.createItem(id));
+          log(`✅ StatusEffectRegistry carregado: ${registry.effects.size}/8 aflições ativas:`);
+          log(`   • ${[...registry.effects.keys()].join(", ")}`);
+          log();
+          log(`✅ ItemFactory instanciou ${items.length} itens cobrindo todos os 16 tipos do catálogo:`);
+          items.forEach((it) => {
+            log(`   • [${ER.ItemKind[it.kind]}] ${it.name} — ${it.description}`);
+          });
+        } else if (actIdx === 1) {
+          const limgrave = new ER.Region("Limgrave", "Temperate Hills", 1, new ER.MajorStructure("Stormveil Castle", "Legacy Dungeon", true));
+          const liurnia = new ER.Region("Liurnia of the Lakes", "Mist-Shrouded Marsh", 2, new ER.MajorStructure("Raya Lucaria Academy", "Legacy Dungeon", true));
+          const caelid = new ER.Region("Caelid", "Scarlet Wasteland", 3, new ER.MajorStructure("Redmane Castle", "Fortress", true));
+          const altus = new ER.Region("Altus Plateau", "Golden Plains", 4, new ER.MajorStructure("Leyndell, Royal Capital", "Capital", true));
+          const mountaintops = new ER.Region("Mountaintops of the Giants", "Frozen Peaks", 5, new ER.MajorStructure("Forge of the Giants", "Sacred Forge", true));
+
+          const greaterWill = divinityFactory.createBeing(ER.DivinityVariant.OUTER_GOD);
+          greaterWill.name = "The Greater Will";
+          greaterWill.domain = "Golden Order";
+
+          const marika = divinityFactory.createBeing(ER.DivinityVariant.DEMIGOD);
+          marika.name = "Queen Marika the Eternal";
+          const radagon = divinityFactory.createBeing(ER.DivinityVariant.DEMIGOD);
+          radagon.name = "Radagon of the Golden Order";
+
+          const maliketh = beastFactory.createBeing(ER.BeastVariant.DIVINE_BEAST);
+          maliketh.name = "Maliketh, the Black Blade";
+          greaterWill.chooseEmpyrean(marika, maliketh);
+
+          const union = new ER.Union("Sacred Union of Marika & Radagon", marika, radagon);
+          const age = new ER.Age("Age of the Erdtree", "Golden Order", marika, altus, union, greaterWill);
+          ER.World.instance.proclaimNewAge(age);
+          [limgrave, liurnia, caelid, altus, mountaintops].forEach((r) => ER.World.instance.registerRegion(r));
+
+          const twoFingers = emissaryFactory.createBeing(
+            new ER.EmissaryTemplate("two-fingers", "Two Fingers", "Guide the Empyreans", greaterWill),
+          );
+          marika.attach(twoFingers);
+
+          log(`🌍 Era Proclamada no Mundo: ${ER.World.instance.currentAge?.name}`);
+          log(`👑 Soberana: ${marika.name} | Consorte: ${radagon.name}`);
+          log(`🐺 Sombra Vinculada: ${marika.empyreanRole?.shadow.name} | Deus Exterior: ${greaterWill.name}`);
+          log(`🙏 Emissário Ativo: ${twoFingers.name} ("${twoFingers.template.divineDirective}")`);
+          log(`🗺️  Regiões Registradas (${ER.World.instance.regions.length}):`);
+          ER.World.instance.regions.forEach((r) => {
+            log(`   • [Tier ${r.dangerTier}] ${r.name} (${r.biome}) — Marco: ${r.majorStructure.name}`);
+          });
+        } else if (actIdx === 2) {
+          const tarnished = mortalFactory.createBeing(ER.MortalVariant.HUMAN);
+          tarnished.name = "Tarnished of No Renown";
+          tarnished.baseAttributes.dexterity = 55;
+          tarnished.baseAttributes.arcane = 50;
+          tarnished.wallet.add(250000);
+
+          const radahnRune = itemFactory.createItem("radahn-great-rune");
+          tarnished.inventory.add(radahnRune, 1);
+          radahnRune.unlocks.forEach((u) => u.unlockFor(tarnished));
+
+          log(`🔑 Grande Runa Ativada (${radahnRune.name}):`);
+          log(`   • Receitas liberadas: ${tarnished.unlockedRecipes.join(", ")}`);
+          log(`   • Afinidades liberadas: ${tarnished.unlockedInfusions.join(", ")}`);
+          log(`   • Estoque de mercadores: ${tarnished.unlockedStock.join(", ")}`);
+          log();
+
+          const shardbearer = divinityFactory.createBeing(ER.DivinityVariant.DEMIGOD);
+          shardbearer.name = "Godrick the Grafted (Shardbearer)";
+          shardbearer.vitals.maxHp = 1200;
+          shardbearer.vitals.currentHp = 1200;
+
+          const baseKatana = itemFactory.createItem("rivers-of-blood");
+          const katana = new ER.MeleeWeapon({
+            id: baseKatana.id,
+            kind: baseKatana.kind,
+            name: baseKatana.name,
+            description: baseKatana.description,
+            maxStack: 1,
+            runeValue: 8000,
+            reach: 2.3,
+            canTwoHand: true,
+            twoHandedStrengthMultiplier: 1.5,
+            category: ER.MeleeWeaponCategory.KATANA,
+            track: new ER.SomberForgeTrack(),
+            baseUpgradeRuneCost: 300,
+            scaling: baseKatana.scaling,
+            baseCost: baseKatana.baseCost,
+            basePhysicalDamage: 130,
+          });
+
+          const mortalPacket = katana.calculateDamage(tarnished.effectiveAttributes);
+          shardbearer.receiveDamage(mortalPacket);
+          log(`1️⃣  Ataque com ${katana.name} +0 (Arma Mortal):`);
+          log(`   🛡️ Dano bruto (${mortalPacket.totalDamage}) ANULADO! HP do Semideus: ${shardbearer.vitals.currentHp}/${shardbearer.vitals.maxHp}`);
+          log();
+
+          forgeWeaponToMaxSomber(katana, tarnished);
+          const godPacket = katana.calculateDamage(tarnished.effectiveAttributes);
+          shardbearer.receiveDamage(godPacket);
+          log(`2️⃣  Ataque após Hewg forjar ${katana.name} até +10 (God-Slaying):`);
+          log(`   ⚡ Dano God-Slaying (${godPacket.totalDamage}) perfurou a imunidade divina! HP do Semideus: ${shardbearer.vitals.currentHp}/${shardbearer.vitals.maxHp}`);
+        } else if (actIdx === 3) {
+          const giant = mortalFactory.createBeing(ER.MortalVariant.GIANT);
+          giant.name = "Fire Giant";
+          const omen = mortalFactory.createBeing(ER.MortalVariant.OMEN);
+          omen.name = "Mohg, Lord of Blood";
+          const fortissax = dragonFactory.createBeing(ER.DragonVariant.ANCIENT_DRAGON);
+          fortissax.name = "Lichdragon Fortissax";
+          fortissax.vitals.maxFp = 100;
+          fortissax.vitals.currentFp = 100;
+          const dragonkin = dragonFactory.createBeing(ER.DragonVariant.DRAGONKIN);
+          dragonkin.name = "Dragonkin Soldier of Nokstella";
+          const skeleton = undeadFactory.createBeing(ER.UndeadVariant.SKELETON);
+          skeleton.name = "Tibia Mariner's Skeleton";
+          skeleton.canReanimate = true;
+          skeleton.reanimationTimer = 1;
+          skeleton.vitals.maxHp = 100;
+          skeleton.vitals.currentHp = 30;
+          const albinauric = constructFactory.createBeing(ER.ConstructVariant.ALBINAURIC);
+          albinauric.name = "Albus the Albinauric";
+          const golem = constructFactory.createBeing(ER.ConstructVariant.GOLEM);
+          golem.name = "Guardian Golem";
+          const wolf = beastFactory.createBeing(ER.BeastVariant.WILDLIFE);
+          wolf.name = "Red Wolf of Radagon";
+
+          log(`🧬 Linhagens Instanciadas pelas Fábricas:`);
+          log(`   • Mortais: ${giant.name}, ${omen.name}`);
+          log(`   • Dragões: ${fortissax.name}, ${dragonkin.name}`);
+          log(`   • Mortos-Vivos: ${skeleton.name}`);
+          log(`   • Constructos: ${albinauric.name}, ${golem.name}`);
+          log(`   • Bestas: ${wolf.name}`);
+          log();
+
+          fortissax.combatStrategy = new ER.BreathStrategy();
+          fortissax.executeTurn(skeleton);
+          log(`🐉 ${fortissax.name} abateu ${skeleton.name} (HP: ${skeleton.vitals.currentHp} · Estado: ${skeleton.state.constructor.name})`);
+          skeleton.prepare();
+          log(`✨ Após 1 turno, ${skeleton.name} reanimou! Estado: ${skeleton.state.constructor.name} | HP: ${skeleton.vitals.currentHp}/${skeleton.vitals.maxHp}`);
+          log();
+
+          const vyke = mortalFactory.createBeing(ER.MortalVariant.HUMAN);
+          vyke.name = "Vyke, Knight of the Roundtable";
+          vyke.vitals.maxHp = 2000;
+          vyke.vitals.currentHp = 2000;
+          vyke.vitals.maxFp = 200;
+          vyke.vitals.currentFp = 200;
+
+          log(`🧪 Teste real das 8 aflições de status em ${vyke.name}:`);
+          for (const eff of [
+            effects.hemorrhage,
+            effects.frostbite,
+            effects.poison,
+            effects.scarletRot,
+            effects.destinedDeath,
+            effects.madness,
+            effects.sleep,
+          ]) {
+            const hp0 = vyke.vitals.currentHp;
+            const fp0 = vyke.vitals.currentFp;
+            vyke.statuses.applyBuildup(new ER.StatusApplication(eff, eff.buildupThreshold), vyke);
+            vyke.statuses.tick(vyke);
+            log(
+              `   • [${eff.name}] HP: ${hp0} ➔ ${vyke.vitals.currentHp} (MaxHP: ${vyke.vitals.maxHp}) | FP: ${fp0} ➔ ${vyke.vitals.currentFp} | Estado: ${vyke.state.constructor.name}`,
+            );
+            vyke.statuses.cure(eff);
+          }
+
+          vyke.statuses.applyBuildup(new ER.StatusApplication(effects.deathBlight, 150), vyke);
+          log(`   ☠️  [Death Blight] Disparado! HP final de ${vyke.name}: ${vyke.vitals.currentHp} (${vyke.state.constructor.name})`);
+        } else if (actIdx === 4) {
+          const hero = mortalFactory.createBeing(ER.MortalVariant.HUMAN);
+          hero.name = "Tarnished of No Renown";
+          hero.baseAttributes.dexterity = 55;
+          hero.baseAttributes.arcane = 50;
+          hero.vitals.maxHp = 1600;
+          hero.vitals.currentHp = 1600;
+          hero.vitals.maxFp = 200;
+          hero.vitals.currentFp = 200;
+          hero.vitals.maxStamina = 160;
+          hero.vitals.currentStamina = 160;
+          hero.wallet.add(200000);
+
+          const seppuku = itemFactory.createItem("aow-seppuku");
+          const katana = new ER.MeleeWeapon({
+            id: "rivers-of-blood",
+            kind: ER.ItemKind.MELEE_WEAPON,
+            name: "Rivers of Blood",
+            description: "Katana de Okina.",
+            maxStack: 1,
+            runeValue: 8000,
+            reach: 2.3,
+            canTwoHand: true,
+            twoHandedStrengthMultiplier: 1.5,
+            category: ER.MeleeWeaponCategory.KATANA,
+            track: new ER.SomberForgeTrack(),
+            basePhysicalDamage: 130,
+            scaling: new ER.ScalingProfile(new Map([[ER.AttributeName.DEXTERITY, ER.Grade.B]])),
+            baseCost: new ER.ResourceCost(12, 0),
+            equips: seppuku.skill,
+          });
+          forgeWeaponToMaxSomber(katana, hero);
+          hero.loadout.equip(katana);
+          hero.combatStrategy = new ER.CompositeStrategy(
+            [
+              new ER.WeightedOption(3, new ER.LightAttackStrategy(1.15)),
+              new ER.WeightedOption(2, new ER.HeavyAttackStrategy(1.4, 30)),
+              new ER.WeightedOption(3, new ER.WeaponArtStrategy()),
+            ],
+            rng,
+          );
+
+          const mimicAsh = itemFactory.createItem("mimic-tear-ash");
+          const mimic = mimicAsh.materialize(spiritFactory);
+          mimic.name = "Mimic Tear +10";
+          mimic.loadout.equip(katana);
+          mimic.combatStrategy = new ER.CompositeStrategy([new ER.WeightedOption(1, new ER.LightAttackStrategy(1.0))], rng);
+
+          const malenia = divinityFactory.createBeing(ER.DivinityVariant.DEMIGOD);
+          malenia.name = "Malenia, Blade of Miquella";
+          malenia.baseAttributes.dexterity = 65;
+          malenia.vitals.maxHp = 1800;
+          malenia.vitals.currentHp = 1800;
+          malenia.vitals.maxFp = 200;
+          malenia.vitals.currentFp = 200;
+          malenia.vitals.maxStamina = 180;
+          malenia.vitals.currentStamina = 180;
+          malenia.vitals.maxPoise = 65;
+          malenia.vitals.currentPoise = 65;
+
+          const hand = new ER.MeleeWeapon({
+            id: "hand-of-malenia",
+            kind: ER.ItemKind.MELEE_WEAPON,
+            name: "Hand of Malenia",
+            description: "Katana de Malenia.",
+            maxStack: 1,
+            runeValue: 20000,
+            reach: 2.8,
+            canTwoHand: true,
+            twoHandedStrengthMultiplier: 1.5,
+            category: ER.MeleeWeaponCategory.KATANA,
+            basePhysicalDamage: 155,
+            scaling: new ER.ScalingProfile(new Map([[ER.AttributeName.DEXTERITY, ER.Grade.B]])),
+            baseCost: new ER.ResourceCost(18, 0),
+            equips: new ER.Skill("Waterfowl Dance", 1.65, new ER.ResourceCost(18, 20), [
+              new ER.StatusApplication(effects.scarletRot, 45),
+            ]),
+          });
+          malenia.loadout.equip(hand);
+          malenia.combatStrategy = new ER.CompositeStrategy(
+            [
+              new ER.WeightedOption(3, new ER.LightAttackStrategy(1.15)),
+              new ER.WeightedOption(2, new ER.WeaponArtStrategy()),
+            ],
+            rng,
+          );
+
+          log(`🪞 ${mimic.name} invocado para o confronto em Elphael, Brace of the Haligtree.`);
+          let boss = malenia;
+          let phase2 = false;
+          for (let t = 1; t <= 14; t++) {
+            if (hero.vitals.currentHp <= 0 || boss.vitals.currentHp <= 0) break;
+            hero.executeTurn(boss);
+            if (!phase2 && boss.vitals.currentHp > 0 && boss.vitals.currentHp <= boss.vitals.maxHp * 0.55) {
+              phase2 = true;
+              boss.vitals.heal(500, 100);
+              malenia.name = "Malenia, Goddess of Rot";
+              boss = new ER.ApotheosisDecorator(malenia, malenia, "Malenia, Goddess of Rot", 1.25);
+              log(`🌺 [FASE 2] "Wait... The scarlet bloom flowers once more..." — Malenia ascendeu (+500 HP)!`);
+            }
+            if (mimic.vitals.currentHp > 0 && boss.vitals.currentHp > 0) mimic.executeTurn(boss);
+            if (boss.vitals.currentHp > 0 && hero.vitals.currentHp > 0) boss.executeTurn(hero);
+            log(`   Turno ${t}: ${hero.name} HP ${hero.vitals.currentHp}/${hero.vitals.maxHp} | ${boss.name} HP ${boss.vitals.currentHp}/${boss.vitals.maxHp}`);
+          }
+          log();
+          log(`✨ DEMIGOD FELLED — ${boss.name.toUpperCase()}!`);
+        } else if (actIdx === 5) {
+          const hero = mortalFactory.createBeing(ER.MortalVariant.HUMAN);
+          hero.name = "Tarnished of No Renown";
+          hero.baseAttributes.dexterity = 55;
+          hero.baseAttributes.arcane = 50;
+          hero.vitals.maxHp = 1600;
+          hero.vitals.currentHp = 1600;
+          hero.vitals.maxFp = 200;
+          hero.vitals.currentFp = 200;
+          hero.vitals.maxStamina = 160;
+          hero.vitals.currentStamina = 160;
+          hero.wallet.add(200000);
+
+          const katana = new ER.MeleeWeapon({
+            id: "rivers-of-blood",
+            kind: ER.ItemKind.MELEE_WEAPON,
+            name: "Rivers of Blood",
+            description: "Katana de Okina.",
+            maxStack: 1,
+            runeValue: 8000,
+            reach: 2.3,
+            canTwoHand: true,
+            twoHandedStrengthMultiplier: 1.5,
+            category: ER.MeleeWeaponCategory.KATANA,
+            track: new ER.SomberForgeTrack(),
+            basePhysicalDamage: 130,
+            scaling: new ER.ScalingProfile(new Map([[ER.AttributeName.DEXTERITY, ER.Grade.B]])),
+            baseCost: new ER.ResourceCost(12, 0),
+          });
+          forgeWeaponToMaxSomber(katana, hero);
+          const ultimateBlade = new ER.FireGreaseDecorator(
+            new ER.BloodAffinityDecorator(katana, new ER.StatusApplication(effects.hemorrhage, 60), 1.25),
+            ER.DamageType.FIRE,
+            [],
+          );
+          hero.combatStrategy = {
+            selectAction: () => new ER.WeaponAttackCommand(ultimateBlade, { motionValue: 1.2 }),
+          };
+
+          const radagon = divinityFactory.createBeing(ER.DivinityVariant.DEMIGOD);
+          radagon.name = "Radagon of the Golden Order";
+          radagon.baseAttributes.strength = 65;
+          radagon.baseAttributes.faith = 70;
+          radagon.vitals.maxHp = 1900;
+          radagon.vitals.currentHp = 1900;
+          radagon.vitals.maxFp = 200;
+          radagon.vitals.currentFp = 200;
+          radagon.vitals.maxStamina = 200;
+          radagon.vitals.currentStamina = 200;
+          radagon.vitals.maxPoise = 90;
+          radagon.vitals.currentPoise = 90;
+          const hammer = new ER.MeleeWeapon({
+            id: "marika-hammer",
+            kind: ER.ItemKind.MELEE_WEAPON,
+            name: "Marika's Hammer",
+            description: "Martelo de Marika.",
+            maxStack: 1,
+            runeValue: 30000,
+            reach: 2.3,
+            canTwoHand: true,
+            twoHandedStrengthMultiplier: 1.5,
+            category: ER.MeleeWeaponCategory.HAMMER,
+            basePhysicalDamage: 165,
+            scaling: new ER.ScalingProfile(new Map([[ER.AttributeName.STRENGTH, ER.Grade.B]])),
+          });
+          radagon.loadout.equip(hammer);
+          radagon.combatStrategy = new ER.CompositeStrategy(
+            [
+              new ER.WeightedOption(3, new ER.LightAttackStrategy(1.2)),
+              new ER.WeightedOption(2, new ER.HeavyAttackStrategy(1.45, 32)),
+            ],
+            rng,
+          );
+
+          let boss = radagon;
+          let transformed = false;
+          for (let t = 1; t <= 16; t++) {
+            if (hero.vitals.currentHp <= 0 || boss.vitals.currentHp <= 0) break;
+            hero.executeTurn(boss);
+            if (!transformed && boss.vitals.currentHp > 0 && boss.vitals.currentHp <= boss.vitals.maxHp * 0.55) {
+              transformed = true;
+              boss.vitals.heal(800, 100);
+              radagon.name = "Elden Beast";
+              boss = new ER.OuterGodAvatarDecorator(radagon, radagon, new ER.StatusApplication(effects.destinedDeath, 35));
+              log(`🌌 [CUTSCENE FINAL] A Vontade Maior manifesta sua encarnação cósmica: THE ELDEN BEAST (+800 HP)!`);
+            }
+            if (boss.vitals.currentHp > 0 && hero.vitals.currentHp > 0) boss.executeTurn(hero);
+            log(`   Turno ${t}: ${hero.name} HP ${hero.vitals.currentHp}/${hero.vitals.maxHp} | ${boss.name} HP ${boss.vitals.currentHp}/${boss.vitals.maxHp}`);
+          }
+
+          log();
+          log(`✨ GOD SLAIN — ELDEN BEAST!`);
+          log();
+
+          const darkMoon = divinityFactory.createBeing(ER.DivinityVariant.OUTER_GOD);
+          darkMoon.name = "The Dark Moon";
+          darkMoon.domain = "Cold Stars and Wisdom";
+          const ranni = divinityFactory.createBeing(ER.DivinityVariant.DEMIGOD);
+          ranni.name = "Ranni the Witch";
+          const blaidd = beastFactory.createBeing(ER.BeastVariant.DIVINE_BEAST);
+          blaidd.name = "Blaidd, Half-Wolf";
+          darkMoon.chooseEmpyrean(ranni, blaidd);
+
+          const liurnia =
+            ER.World.instance.regions.find((r) => r.name.includes("Liurnia")) ??
+            new ER.Region("Liurnia of the Lakes", "Mist-Shrouded Marsh", 2, new ER.MajorStructure("Raya Lucaria Academy", "Legacy Dungeon", true));
+          const lunarUnion = new ER.Union("Dark Moon Ring Vow", ranni, hero);
+          const ageOfStars = new ER.Age("Age of the Stars", "Order of the Chill Night", ranni, liurnia, lunarUnion, darkMoon);
+          ER.World.instance.proclaimNewAge(ageOfStars);
+
+          log(`🌙 EPÍLOGO: Ranni invoca a Lua Negra e proclama a nova Era no Mundo:`);
+          log(`   • Era Proclamada: ${ER.World.instance.currentAge?.name}`);
+          log(`   • Soberana: ${ER.World.instance.currentAge?.sovereign.name}`);
+          log(`   • Consorte Eterno: ${ER.World.instance.currentAge?.union?.consort.name}`);
+          log(`   • Deus Exterior: ${ER.World.instance.currentAge?.patronGod?.name}`);
+          log(`   • Sombra Leal: ${ranni.empyreanRole?.shadow.name}`);
+          updateWorldView();
+        }
+
+        currentActIndex = actIdx;
+        document.getElementById("chronicle-act-title").textContent = ACT_TITLES[actIdx];
+        document.getElementById("chronicle-feed").textContent = lines.join("\n");
+
+        document.querySelectorAll("#act-stepper .act-step-btn").forEach((btn, idx) => {
+          btn.classList.toggle("active", idx === actIdx);
+          if (idx <= actIdx) btn.classList.add("completed");
+        });
+      }
+
+      document.querySelectorAll("#act-stepper .act-step-btn").forEach((btn) => {
+        btn.addEventListener("click", () => executeActInTypeScript(Number(btn.dataset.act)));
+      });
+
+      document.getElementById("btn-next-act").addEventListener("click", () => {
+        const next = (currentActIndex + 1) % ACT_TITLES.length;
+        executeActInTypeScript(next);
+      });
+
+      document.getElementById("btn-run-all-acts").addEventListener("click", () => {
+        for (let i = 0; i < ACT_TITLES.length; i++) {
+          executeActInTypeScript(i);
+        }
+        showSoulsBanner("AGE OF THE STARS", "CHRONICLE COMPLETED");
+      });
+
+      // =========================================================================
+      // PART 3: WORLD & CATALOG VIEW (LIVE INSPECTION)
+      // =========================================================================
+      function updateWorldView() {
+        const world = ER.World.instance;
+        const currentAge = world.currentAge;
+        document.getElementById("hud-age").textContent = currentAge?.name ?? "Unproclaimed";
+
+        const regionsGrid = document.getElementById("world-regions-grid");
+        regionsGrid.innerHTML = world.regions
+          .map(
+            (r) => `
+            <div class="region-card">
+              <div class="region-tier">DANGER TIER ${r.dangerTier} · ${r.biome.toUpperCase()}</div>
+              <div class="region-name">${r.name}</div>
+              <div style="font-size: 12px; color: var(--text-secondary);">
+                Marco Principal: <strong style="color: var(--text-primary);">${r.majorStructure.name}</strong> (${r.majorStructure.structureType})
+              </div>
+              <div style="font-size: 11.5px; color: var(--gold-muted);">
+                Portador de Fragmento: ${r.shardbearer ? r.shardbearer.name : "Nenhum"}
+              </div>
+            </div>
+          `,
+          )
+          .join("");
+
+        const { registry, effects } = createStatusSuite();
+        const factory = buildFullItemFactory(registry, effects);
+        const ids = [
+          "rivers-of-blood",
+          "hand-of-malenia",
+          "lion-greatbow",
+          "erdtree-seal",
+          "fingerprint-shield",
+          "maliketh-armor",
+          "lord-of-blood-exultation",
+          "radahn-spear",
+          "wondrous-physick",
+          "preserving-boluses",
+          "blood-grease",
+          "kukri",
+          "boiled-crab",
+          "cuckoo-glintstone",
+          "rot-pot",
+          "spark-aromatic",
+          "regal-omen-bairn",
+          "aeonian-butterfly",
+          "thorny-cracked-tear",
+          "somber-ancient-stone",
+          "mimic-tear-ash",
+          "aow-seppuku",
+          "radahn-great-rune",
+        ];
+        const items = ids.map((id) => factory.createItem(id));
+        document.getElementById("catalog-count-label").textContent = `${items.length} itens · 16 categorias ativas`;
+        document.getElementById("catalog-grid").innerHTML = items
+          .map(
+            (it) => `
+            <div class="item-card">
+              <span class="item-kind-badge">${ER.ItemKind[it.kind]}</span>
+              <div class="item-name">${it.name}</div>
+              <div class="item-desc">${it.description}</div>
+            </div>
+          `,
+          )
+          .join("");
+      }
+
+      document.getElementById("btn-toggle-age").addEventListener("click", () => {
+        const world = ER.World.instance;
+        const divinityFactory = new ER.DivinityFactory();
+        const mortalFactory = new ER.MortalFactory();
+        const isStars = world.currentAge?.name === "Age of the Stars";
+
+        if (isStars) {
+          const gw = divinityFactory.createBeing(ER.DivinityVariant.OUTER_GOD);
+          gw.name = "The Greater Will";
+          const marika = divinityFactory.createBeing(ER.DivinityVariant.DEMIGOD);
+          marika.name = "Queen Marika the Eternal";
+          const altus = world.regions.find((r) => r.name.includes("Altus")) ?? world.regions[0];
+          world.proclaimNewAge(new ER.Age("Age of the Erdtree", "Golden Order", marika, altus, undefined, gw));
+          showSoulsBanner("AGE OF THE ERDTREE", "GOLDEN ORDER RESTORED");
+        } else {
+          const dm = divinityFactory.createBeing(ER.DivinityVariant.OUTER_GOD);
+          dm.name = "The Dark Moon";
+          const ranni = divinityFactory.createBeing(ER.DivinityVariant.DEMIGOD);
+          ranni.name = "Ranni the Witch";
+          const consort = mortalFactory.createBeing(ER.MortalVariant.HUMAN);
+          consort.name = "Tarnished Consort";
+          const liurnia = world.regions[0];
+          world.proclaimNewAge(
+            new ER.Age("Age of the Stars", "Order of the Chill Night", ranni, liurnia, new ER.Union("Dark Moon Vow", ranni, consort), dm),
+          );
+          showSoulsBanner("AGE OF THE STARS", "ORDER OF THE CHILL NIGHT");
+        }
+        updateWorldView();
+      });
+
+      // =========================================================================
+      // NAVIGATION TABS
+      // =========================================================================
+      document.querySelectorAll(".nav-tab").forEach((tab) => {
+        tab.addEventListener("click", () => {
+          document.querySelectorAll(".nav-tab").forEach((t) => t.classList.remove("active"));
+          tab.classList.add("active");
+          const targetId = `view-${tab.dataset.tab}`;
+          document.querySelectorAll(".view-section").forEach((sec) => {
+            sec.classList.toggle("active", sec.id === targetId);
+          });
+        });
+      });
+
+      // =========================================================================
+      // BOOT ALL VIEWS WITH THE LIVE TYPESCRIPT ENGINE
+      // =========================================================================
+      initArenaEncounter("malenia");
+      initForgeDemo();
+      executeActInTypeScript(0);
+      updateWorldView();
+    </script>
+  </body>
+</html>
