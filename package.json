@@ -6,13 +6,14 @@
   "scripts": {
     "build": "tsc",
     "typecheck": "tsc --noEmit",
+    "test": "npm run build && node --test",
     "start": "npm run build && node dist/main.js",
     "cinema": "npm run build && node scripts/cinema-server.mjs",
     "uml": "node scripts/uml-builder.mjs"
   },
   "keywords": [],
   "author": "Arthur Xavier",
-  "license": "ISC",
+  "license": "MIT",
   "type": "module",
   "dependencies": {
     "prompt-sync": "^4.2.0"
